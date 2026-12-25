@@ -3,7 +3,8 @@
 // fixed to the screen: it fades in as the words before it dissolve, landing
 // from a zoom, then keeps pushing in slowly (a compositor scroll timeline)
 // while it holds, takes a veil of one of her colours from below as the next
-// words rise over it, and fades away. Without JS it is simply sticky.
+// section, whose first words are in view all along, rises over it, and fades
+// away. Without JS it is a full-screen photo in the page.
 // Transforms and opacity only.
 import type { MediaImage } from '../../../lib/sanity/types';
 import Media from '../../media/Media.astro';
@@ -53,6 +54,14 @@ const { media, tone } = Astro.props;
     </div>
   </div>
 </div>
+
+<style>
+  @media (scripting: none) {
+    [data-story-scene] {
+      height: 100svh;
+    }
+  }
+</style>
 
 <script>
   import { gsap, ScrollTrigger } from '../../../lib/motion/gsap';
@@ -116,7 +125,11 @@ const { media, tone } = Astro.props;
     gsap.fromTo(
       layer,
       { autoAlpha: 0 },
-      { autoAlpha: 1, ease: 'none', scrollTrigger: at('top 95%', 'top 60%') },
+      {
+        autoAlpha: 1,
+        ease: 'power1.out',
+        scrollTrigger: at('top 92%', 'top 48%'),
+      },
     );
     // A veil, not a slab: capped, so the photo still shows through.
     gsap.fromTo(
@@ -125,7 +138,7 @@ const { media, tone } = Astro.props;
       {
         opacity: 0.65,
         ease: 'none',
-        scrollTrigger: at('bottom bottom', 'bottom 50%'),
+        scrollTrigger: at('bottom 60%', 'bottom 20%'),
       },
     );
     pass.out = gsap.fromTo(
@@ -135,7 +148,7 @@ const { media, tone } = Astro.props;
         autoAlpha: 0,
         ease: 'none',
         immediateRender: false,
-        scrollTrigger: at('bottom 50%', 'bottom top'),
+        scrollTrigger: at('bottom 30%', 'bottom top'),
         onUpdate: present,
       },
     );

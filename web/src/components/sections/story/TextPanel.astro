@@ -1,125 +1,128 @@
 ---
 // A text section that scrolls over the full-screen photos, with her flowers
-// growing beside the words. The words rise in as the section arrives and,
-// when a photo comes next, words and flowers dissolve as it fades in.
+// painted beside the words, or above or below them when they are centred (as
+// everywhere on phones). The words rise in as the section arrives and, when a
+// photo comes next, words and flowers dissolve as it fades in.
 import type { SanityImageRef } from '../../../lib/sanity/types';
 import Flowers from './Flowers.astro';
 
 interface Props {
   flowers?: SanityImageRef;
+  /** Which of the page's paintings this is, from 0. */
+  painting: number;
   turn: 90 | 180;
   /** Where the words sit across the page; phones keep them at the start. */
   align: 'start' | 'end' | 'center';
-  /** Which corner the flowers grow from, clear of the words. */
-  place: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end';
-  /** The story's last section: its flowers draw themselves once in view,
-   *  instead of with scroll. */
-  drawIn?: boolean;
-  /** The words start near the top, close to the section above, rather than in
-   *  the middle of the screen. */
-  close?: boolean;
+  /** The story's last section: the flowers come before the words, clear of
+   *  its actions, and it fills the screen. */
+  last?: boolean;
+  /** After a full-screen photo: rises over it with a soft edge. */
+  overPhoto?: boolean;
 }
 
 const {
   flowers,
+  painting,
   turn,
   align,
-  place,
-  drawIn = false,
-  close = false,
+  last = false,
+  overPhoto = false,
 } = Astro.props;
+const centred = align === 'center';
 ---
 
 <div
   data-panel
-  data-close={close || undefined}
-  data-room={flowers && place.split('-')[0]}
+  data-last={last || undefined}
+  data-over-photo={overPhoto || undefined}
   class:list={[
-    'relative z-10 flex overflow-hidden px-6 py-section md:px-16',
-    // The last section fills the screen even once a phone's toolbar has gone.
-    drawIn ? 'min-h-lvh' : 'min-h-svh',
-    close ? 'items-start' : 'items-center',
-    align === 'end' && 'md:justify-end',
-    align === 'center' && 'justify-center text-center',
+    'relative z-10 flex items-center justify-center gap-10 overflow-x-clip px-6 py-section md:px-16',
+    last ? 'min-h-lvh flex-col-reverse' : 'flex-col',
+    !centred && 'md:justify-between md:gap-12',
+    align === 'start' && 'md:flex-row',
+    align === 'end' && 'md:flex-row-reverse',
   ]}
 >
-  {flowers && (
-    <Flowers image={flowers} turn={turn} place={place} drawIn={drawIn} />
-  )}
-  {/* The outer box is for leaving, the inner for coming in: two scroll-driven
-      fades on one element would fight after a jump. */}
-  <div class="relative max-w-prose">
+  {/* The outer box is for leaving, the inner for coming in, so the two never
+      fight over one property. */}
+  <div
+    data-words
+    class:list={[
+      'max-w-prose',
+      centred ? 'text-center' : 'self-stretch md:flex-1 md:self-center',
+    ]}
+  >
     <div data-panel-text>
       <slot />
     </div>
   </div>
+  {flowers && (
+    <div class:list={[!centred && 'flex justify-center md:flex-1']}>
+      <Flowers
+        image={flowers}
+        turn={turn}
+        painting={painting}
+        stacked={centred}
+      />
+    </div>
+  )}
 </div>
 
 <style>
-  /* On phones the flowers grow above or below the words. The words sit in the
-     middle of the screen while there is room, and otherwise move over just
-     enough to leave the flowers theirs: the larger spray's height and margin
-     in Flowers.astro, less this section's own padding. */
-  @media (max-width: 47.99rem) and (min-height: 30.01rem) {
-    [data-room] {
-      --room: calc(32svh + var(--spacing) * 12 - var(--role-space-section));
-      flex-direction: column;
-      align-items: stretch;
-    }
-    [data-room]::before,
-    [data-room]::after {
-      content: '';
-      flex: 1 1 0;
-    }
-    [data-close]::before {
-      flex: none;
-    }
-    [data-room='top']::before,
-    [data-room='bottom']::after {
-      min-height: var(--room);
-    }
-  }
-  @media (max-width: 47.99rem) and (min-height: 30.01rem) and (max-height: 45rem) {
-    [data-room] {
-      --room: calc(26svh + var(--spacing) * 4 - var(--role-space-section));
-    }
-  }
-  /* From tablets, close to the section above, yet low enough that the words are
-     still on screen as the photo after them fades in. */
+  /* No taller than its words and flowers need, so the next part of the page is
+     always in view below; from tablets, where they stand side by side, a
+     little air around them. */
   @media (min-width: 48rem) {
-    [data-close] {
-      padding-top: 16svh;
+    [data-panel]:not([data-last]) {
+      min-height: 75svh;
     }
+  }
+  /* An upright tablet's tall screen needs less, and what follows shows sooner. */
+  @media (min-width: 48rem) and (max-width: 79.99rem) and (orientation: portrait) {
+    [data-panel]:not([data-last]) {
+      min-height: 60svh;
+    }
+  }
+  /* Over a photo the section comes in like a page with a soft edge: the photo
+     melts into it, and its words never lie on the photo itself. */
+  [data-over-photo] {
+    --edge: calc(var(--spacing) * 20);
+    padding-top: var(--edge);
+    background: linear-gradient(
+      to bottom,
+      transparent,
+      var(--role-surface) var(--edge)
+    );
+  }
+  :not([data-wait]) > [data-panel-text] {
+    transition:
+      opacity 0.6s ease-out,
+      translate 0.6s ease-out;
+  }
+  /* Opacity, not visibility: the keyboard and screen readers still reach the
+     words, and focus scrolls them into view. */
+  [data-words][data-wait] > [data-panel-text] {
+    opacity: 0;
+    translate: 0 calc(var(--spacing) * 6);
   }
 </style>
 
 <script>
+  import { arrive } from '../../../lib/motion/arrive';
   import { gsap } from '../../../lib/motion/gsap';
   import { pictureBeside } from '../../../lib/motion/story';
 
-  for (const panel of document.querySelectorAll<HTMLElement>('[data-panel]')) {
-    const text = panel.querySelector('[data-panel-text]');
-    // Starting state is set here, never in markup, so no-JS shows the text.
-    // Opacity, not visibility: the keyboard and screen readers still reach the
-    // words, and focus scrolls them into view.
-    gsap.fromTo(
-      text,
-      { opacity: 0, y: 40 },
-      {
-        opacity: 1,
-        y: 0,
-        ease: 'power1.out',
-        scrollTrigger: {
-          trigger: text,
-          start: 'top 90%',
-          end: 'top 60%',
-          scrub: 0.5,
-        },
-      },
-    );
-    // Hand over to the next photo: words and flowers out as it fades in, and
-    // quicker, so they are gone before the photo is strong enough to fight
-    // them (Scene.astro times it by its top, which is this panel's bottom).
+  // Soon and short: the first words show as soon as there is anything of the
+  // section to see, so she knows there is more below.
+  arrive(document.querySelectorAll<HTMLElement>('[data-words]'), {
+    margin: '-2%',
+  });
+
+  // Hand over to the next photo: words and flowers out as it fades in, and
+  // quicker, so they are gone before the photo is strong enough to fight them:
+  // nothing may lie over a bride's face
+  // (Scene.astro times it by its top, which is this panel's bottom).
+  for (const panel of document.querySelectorAll<HTMLElement>('[data-panel]'))
     if (pictureBeside(panel, 'after'))
       gsap.fromTo(
         panel.children,
@@ -128,15 +131,14 @@ const {
           // Lifting as it goes also keeps it on its own layer while it fades.
           opacity: 0,
           y: -40,
-          ease: 'none',
+          ease: 'power2.out',
           immediateRender: false,
           scrollTrigger: {
             trigger: panel,
-            start: 'bottom 95%',
+            start: 'bottom 90%',
             end: 'bottom 75%',
             scrub: 0.5,
           },
         },
       );
-  }
 </script>

@@ -1,22 +1,25 @@
 ---
-// Her ink drawing, turned a quarter or half turn, growing along the spray from
-// one corner of its text section as it scrolls into view (or, at the end of
-// the story where scroll runs out, drawing itself), bleeding
-// off the side of the screen and clear of the words. Drawn in ink by InkFilter.astro over the CDN's
-// black-and-white version. Decorative only.
+// Her flower drawing as a watercolour: soft washes of blush, peach and lilac
+// with sage leaves, and her line work laid lightly over them, turned a quarter
+// or half turn and centred in its place. As it comes into view the colour
+// spreads first, as if on wet paper, and the drawing settles over it.
+// Decorative only.
+//
+// The washes are a picture painted as the site is built (lib/paint.ts).
 import type { MediaImage, SanityImageRef } from '../../../lib/sanity/types';
+import { flowersSrc } from '../../../lib/paint';
 import Media from '../../media/Media.astro';
 
 interface Props {
   image: SanityImageRef;
   turn: 90 | 180;
-  place: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end';
-  drawIn?: boolean;
+  /** Which of the paintings, from 0. */
+  painting: number;
+  /** Above or below centred words, rather than beside them on wide screens. */
+  stacked?: boolean;
 }
 
-const { image, turn, place, drawIn = false } = Astro.props;
-const top = place.startsWith('top');
-const start = place.endsWith('start');
+const { image, turn, painting, stacked = false } = Astro.props;
 
 const media: MediaImage = {
   kind: 'image',
@@ -27,71 +30,83 @@ const media: MediaImage = {
 ---
 
 <div
+  data-flowers
+  data-turn={turn}
+  data-stacked={stacked || undefined}
   class:list={[
-    'absolute inset-0 flex',
-    top ? 'items-start' : 'items-end',
-    start ? 'justify-start' : 'justify-end',
+    'relative shrink-0',
+    // A quarter turn stands as high as it is wide.
+    turn === 90 ? 'aspect-avatar' : 'aspect-editorial',
   ]}
   aria-hidden="true"
 >
   <div
-    data-flowers
-    data-turn={turn}
-    data-draw-in={drawIn || undefined}
+    data-spray
     class:list={[
-      // Clips the sweep window to the spray, so nothing of it (its feathered
-      // edge included) shows beyond the drawing.
-      'relative aspect-editorial shrink-0 overflow-hidden opacity-60',
-      // A half turn lies wide and can grow larger than an upright quarter.
-      turn === 90 ? 'w-4/5 rotate-90 md:w-1/2' : 'w-full rotate-180 md:w-3/5',
-      // Inside the section top to bottom (its edge would cut them mid-
-      // screen), bleeding off the side of the screen.
-      top ? 'mt-12 md:mt-32' : 'mb-12 md:mb-32',
-      start ? '-ms-16' : '-me-16',
+      'absolute inset-x-0 top-1/2 aspect-editorial -translate-y-1/2',
+      turn === 90 ? 'rotate-90' : 'rotate-180',
     ]}
   >
-    <div data-wipe="line" class="absolute inset-0 overflow-hidden">
-      <div class="absolute inset-0">
-        <Media
-          media={media}
-          fit="contain"
-          mono
-          widths={[800, 1200, 1600, 2000]}
-          sizes="(min-width: 768px) 60vw, 100vw"
-          class="size-full"
-        />
-      </div>
+    <div data-paint class="absolute inset-0">
+      <Media
+        media={{
+          kind: 'local',
+          src: flowersSrc(painting),
+          alt: '',
+          aspectRatio: 'editorial',
+        }}
+        fit="contain"
+        class="size-full"
+      />
+    </div>
+    <div data-line class="absolute inset-0 opacity-40">
+      <Media
+        media={media}
+        fit="contain"
+        widths={[600, 900, 1200, 1600]}
+        sizes="(min-width: 768px) 45vw, 88vw"
+        class="size-full"
+      />
     </div>
   </div>
 </div>
 
 <style>
-  /* On Media's own box, not the moving layer, so the filter is drawn once
-     into that layer rather than on every frame of the sweep. */
-  [data-flowers] :global([data-media]) {
-    filter: url(#flowers-ink);
+  /* Whole on every screen: held to a share of its height, so the words it
+     belongs to and what comes next are in view with it. */
+  [data-flowers] {
+    width: min(88vw, 50svh);
   }
-  /* On phones the words take the middle of the section, so the spray is held
-     to the height left beside them: less on a short screen, such as one with
-     its browser's bars showing. A quarter turn stands as high as it is wide,
-     a half turn two thirds as high. */
-  @media (max-width: 47.99rem) {
-    [data-turn='90'] {
-      max-width: 36svh;
-    }
-    [data-turn='180'] {
-      max-width: 48svh;
-    }
+  [data-turn='90'] {
+    width: min(76vw, 38svh);
   }
-  @media (max-width: 47.99rem) and (max-height: 45rem) {
+  /* The drawing sits off the middle of its own picture and leaves much of it
+     empty: moved to where it looks centred, whichever way it is turned, and
+     enlarged to fill its place. */
+  [data-spray] {
+    scale: 1.25;
+  }
+  [data-stacked] > [data-spray] {
+    scale: 1.12;
+  }
+  [data-paint],
+  [data-line] {
+    translate: 5.5% 1.5%;
+  }
+  /* The closing's leaves room for the number under it. */
+  :global([data-last]) [data-flowers] {
+    width: min(64vw, 32svh);
+  }
+  @media (min-width: 48rem) {
     [data-flowers] {
-      margin-block: calc(var(--spacing) * 2);
+      width: min(42vw, 78svh);
     }
     [data-turn='90'] {
-      max-width: 27svh;
+      width: min(38vw, 62svh);
     }
-    [data-turn='180'] {
-      max-width: 38svh;
+    [data-flowers][data-stacked],
+    :global([data-last]) [data-flowers] {
+      width: min(60vw, 52svh);
     }
   }
   /* A phone on its side has no room for both. */
@@ -100,68 +115,26 @@ const media: MediaImage = {
       display: none;
     }
   }
+
+  :not([data-wait]) > [data-spray] > [data-paint] {
+    transition:
+      opacity 1.4s ease-out,
+      scale 2.4s cubic-bezier(0.2, 0.6, 0.2, 1);
+  }
+  :not([data-wait]) > [data-spray] > [data-line] {
+    transition: opacity 1.8s ease-in-out 0.4s;
+  }
+  [data-wait] [data-paint] {
+    opacity: 0;
+    scale: 0.75;
+  }
+  [data-wait] [data-line] {
+    opacity: 0;
+  }
 </style>
 
 <script>
-  import { gsap, ScrollTrigger } from '../../../lib/motion/gsap';
-  import { pictureBeside } from '../../../lib/motion/story';
-  import { createSweep } from '../../../lib/motion/sweep';
+  import { arrive } from '../../../lib/motion/arrive';
 
-  for (const box of document.querySelectorAll<HTMLElement>('[data-flowers]')) {
-    const win = box.querySelector<HTMLElement>('[data-wipe]');
-    const panel = box.closest<HTMLElement>('[data-panel]');
-    if (!win || !panel) continue;
-    // A feathered edge, which only reads over the plain surface: so it grows
-    // only once any photo before it has gone, and is done before the words
-    // hand over to a photo after it (TextPanel.astro).
-    const sweep = createSweep(box, win);
-    const state = { p: 0 };
-    const render = () => sweep.render(state.p);
-    sweep.layout();
-    render();
-    ScrollTrigger.addEventListener('refresh', () => {
-      sweep.layout();
-      render();
-    });
-    // How long a self-drawing spray takes, in seconds.
-    const DRAW_IN = 1.8;
-    if (box.hasAttribute('data-draw-in')) {
-      ScrollTrigger.create({
-        trigger: panel,
-        // Once a photo before it has all but gone; otherwise as it comes in,
-        // so there is no blank stretch before it.
-        start: pictureBeside(panel, 'before') ? 'top 5%' : 'top 80%',
-        once: true,
-        onEnter: () => {
-          gsap.to(state, {
-            p: 1,
-            duration: DRAW_IN,
-            ease: 'power1.inOut',
-            onUpdate: render,
-          });
-        },
-      });
-      continue;
-    }
-    // In terms of its section: a picture before it has gone once the
-    // section fills the screen (its top at 0), and the hand-off to a photo
-    // after it starts as the section's top passes -5%. Between two pictures
-    // it takes the stretch in between, starting once the photo is mostly gone.
-    const afterPicture = pictureBeside(panel, 'before');
-    const beforePicture = pictureBeside(panel, 'after');
-    let start = afterPicture ? 'top top' : 'top 60%';
-    if (afterPicture && beforePicture) start = 'top 15%';
-    const end = beforePicture ? 'top -5%' : 'top -40%';
-    gsap.to(state, {
-      p: 1,
-      ease: 'none',
-      onUpdate: render,
-      scrollTrigger: {
-        trigger: panel,
-        start,
-        end,
-        scrub: 0.5,
-      },
-    });
-  }
+  arrive(document.querySelectorAll<HTMLElement>('[data-flowers]'));
 </script>

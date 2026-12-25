@@ -31,8 +31,6 @@ export type ImageFit = 'cover' | 'contain' | 'fill';
 export interface ImageOptions {
   widths?: number[];
   fit?: ImageFit;
-  /** Black and white, done by the CDN (saturation -100). */
-  mono?: boolean;
 }
 
 /** Width ÷ height of the original, which its ID carries (…-853x1280-jpg). */
@@ -46,10 +44,9 @@ function urlFor(
   ref: SanityImageRef,
   aspect: AspectName,
   width: number,
-  { fit = 'cover', mono = false }: ImageOptions,
+  { fit = 'cover' }: ImageOptions,
 ) {
-  let img = builder.image(ref).width(width).auto('format');
-  if (mono) img = img.saturation(-100);
+  const img = builder.image(ref).width(width).auto('format');
   return fit === 'cover'
     ? img
         .height(Math.round(width / RATIO[aspect]))

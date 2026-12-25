@@ -16,6 +16,16 @@
   --role-powder-peach: #f2c6ad;
   --role-powder-lilac: #a77aa8;
   --role-blush: #e9b3c2;
+  /* Leaves in the painted flowers. */
+  --role-sage: #b9c4a8;
+  /* A card with a bride's words, and the quotation marks on it: a tint of the
+     blush, and the same tone a step deeper. */
+  --role-note: color-mix(in oklab, var(--role-blush) 24%, var(--role-surface));
+  --role-note-mark: color-mix(
+    in oklab,
+    var(--role-blush) 78%,
+    var(--role-ink-muted)
+  );
   /* The colour a photo washes into as words scroll over it: the tone, a
      quarter of the way to the surface, so it lifts the photo, not muddies it. */
   --role-wash-blush: color-mix(
@@ -33,13 +43,14 @@
   --role-font-ui: 'Assistant', sans-serif;
 
   --role-radius-card: 0.3125rem; /* ~5px: gentle, fixed photo corners */
+  --role-radius-note: 1rem; /* rounder than a photo: a card of words */
   --role-space-section: 4rem;
   /* Scroll length of a sticky scene. Spare since the opening became a montage,
      like the overlap below: the frozen contract still names both. */
   --role-scene-track: 200svh;
   --role-scene-overlap: 75svh;
-  /* Scroll length of a full-screen photo scene: fade in, hold, wash out.
-     Short: a photo that holds the screen alone for long reads as the end of
-     the page. */
-  --role-scene-hold: 50svh;
+  /* Scroll length of a full-screen photo scene. Short on purpose: the section
+     after it is already in view at the bottom while the photo shows, so the
+     photo never reads as the end of the page. */
+  --role-scene-hold: 4svh;
 }

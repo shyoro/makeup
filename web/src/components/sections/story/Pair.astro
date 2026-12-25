@@ -1,7 +1,8 @@
 ---
-// Two photos in frames with soft corners, sliding in from either side as she
-// scrolls: the first from where reading starts (the right, in Hebrew), the
-// second from the other side, each in place by the time it is mid-screen. One
+// Two photos in frames with soft corners, swiping in from either side with the
+// scroll, and back out as she scrolls back: the first from where reading starts
+// (the right, in Hebrew), the second from the other side, each in place by the
+// time it is mid-screen. One
 // under the other and the full width on phones; side by side from tablets, so
 // portraits are neither cropped to a strip nor enlarged past their size.
 // Transform only.
@@ -17,14 +18,14 @@ const { items } = Astro.props;
 
 <div
   data-pair
-  class="relative z-10 grid gap-3 overflow-x-clip px-6 py-section md:grid-cols-2 md:gap-4 md:px-16"
+  class="relative z-10 grid gap-3 overflow-x-clip bg-surface px-6 py-section md:grid-cols-2 md:gap-4 md:px-16"
 >
   {items.map((item) => (
     <div data-slide>
       <Media
         media={item}
         sizes="(min-width: 768px) 50vw, 100vw"
-        class="w-full rounded-card will-change-transform"
+        class="w-full rounded-card"
       />
     </div>
   ))}
@@ -37,19 +38,46 @@ const { items } = Astro.props;
     // +1 when reading starts at the right.
     const start = getComputedStyle(pair).direction === 'rtl' ? 1 : -1;
     pair.querySelectorAll<HTMLElement>('[data-slide]').forEach((slot, i) => {
+      const photo = slot.firstElementChild;
+      if (!photo) return;
+      const from = (i % 2 === 0 ? start : -start) * 100;
       // Starting state is set here, never in markup, so no-JS shows them in
       // place.
+      if ('ViewTimeline' in window) {
+        // Tied to the scroll by the browser itself, on the GPU: a script told
+        // of each scroll afterwards lags behind it, which stutters on iPhones.
+        // Through the Web Animations API for the reason in Scene.astro.
+        photo.animate(
+          [
+            {
+              transform: `translateX(${from}%)`,
+              // Easing out, as it settles in place.
+              easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+            },
+            { transform: 'none' },
+          ],
+          {
+            timeline: new ViewTimeline({ subject: slot, axis: 'block' }),
+            rangeStart: 'cover 0%',
+            rangeEnd: 'cover 50%',
+            fill: 'both',
+          } as KeyframeAnimationOptions,
+        );
+        return;
+      }
+      // Older browsers: iPhones before iOS 26, for one.
       gsap.fromTo(
-        slot.firstElementChild,
-        { xPercent: (i % 2 === 0 ? start : -start) * 100 },
+        photo,
+        { xPercent: from },
         {
           xPercent: 0,
           ease: 'power1.out',
+          force3D: true,
           scrollTrigger: {
             trigger: slot,
             start: 'top bottom',
             end: 'center center',
-            scrub: 0.5,
+            scrub: 0.3,
           },
         },
       );
