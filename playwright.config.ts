@@ -8,11 +8,16 @@ import { defineConfig, devices } from '@playwright/test';
 // to fetch an unpinned package on every fresh checkout/CI run. `astro
 // preview` serves the same static `web/dist` output, defaults to port 4321,
 // and requires no extra install.
+//
+// E2E_PORT moves the server when another project already holds 4321, which
+// reuseExistingServer would otherwise test in this site's place.
+const PORT = process.env.E2E_PORT ?? '4321';
+
 export default defineConfig({
   testDir: './tests',
   webServer: {
-    command: 'npm run build -w web && npm run preview -w web -- --port 4321',
-    url: 'http://localhost:4321',
+    command: `npm run build -w web && npm run preview -w web -- --port ${PORT}`,
+    url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // Astro 7 auto-detects an agentic environment (e.g. Claude Code) and
@@ -31,7 +36,7 @@ export default defineConfig({
       PUBLIC_CONTACT_WHATSAPP: 'https://wa.me/972500000000',
     },
   },
-  use: { baseURL: 'http://localhost:4321' },
+  use: { baseURL: `http://localhost:${PORT}` },
   projects: [
     {
       name: 'mobile',

@@ -25,3 +25,7 @@ skills-lock.json
 
 # Brainstorm mockups and plan-execution scratch
 .superpowers/
+
+# Her client photos: uploaded to Sanity with scripts/seed-media.mjs, never
+# committed (public repo).
+/assets/
