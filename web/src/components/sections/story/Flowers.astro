@@ -1,7 +1,7 @@
 ---
 // Her ink drawing, turned a quarter or half turn, growing along the spray from
 // one corner of its text section as it scrolls into view (or, at the end of
-// the story where scroll runs out, drawing itself like the opening), bleeding
+// the story where scroll runs out, drawing itself), bleeding
 // off the side of the screen and clear of the words. Drawn in ink by InkFilter.astro over the CDN's
 // black-and-white version. Decorative only.
 import type { MediaImage, SanityImageRef } from '../../../lib/sanity/types';
@@ -114,7 +114,7 @@ const media: MediaImage = {
     // A feathered edge, which only reads over the plain surface: so it grows
     // only once any photo before it has gone, and is done before the words
     // hand over to a photo after it (TextPanel.astro).
-    const sweep = createSweep(box, win, { edge: 'feather' });
+    const sweep = createSweep(box, win);
     const state = { p: 0 };
     const render = () => sweep.render(state.p);
     sweep.layout();
@@ -123,13 +123,14 @@ const media: MediaImage = {
       sweep.layout();
       render();
     });
-    // How long a self-drawing spray takes, in seconds; as the opening's.
+    // How long a self-drawing spray takes, in seconds.
     const DRAW_IN = 1.8;
     if (box.hasAttribute('data-draw-in')) {
       ScrollTrigger.create({
         trigger: panel,
-        // Once the photo before it has all but gone.
-        start: 'top 5%',
+        // Once a photo before it has all but gone; otherwise as it comes in,
+        // so there is no blank stretch before it.
+        start: pictureBeside(panel, 'before') ? 'top 5%' : 'top 80%',
         once: true,
         onEnter: () => {
           gsap.to(state, {

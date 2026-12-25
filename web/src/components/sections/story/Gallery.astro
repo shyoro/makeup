@@ -67,7 +67,7 @@ const slides = styles.flatMap((style) =>
       >
         {chapter.name}
       </h3>
-      <p class="mt-2 max-w-prose text-lg leading-relaxed text-pretty text-ink-muted md:text-xl">
+      <p class="mt-2 max-w-prose text-lg leading-relaxed text-balance text-ink-muted md:text-xl">
         {chapter.description}
       </p>
       <div class="@container mt-6 md:mt-8">
@@ -147,13 +147,14 @@ const slides = styles.flatMap((style) =>
     const items = gallery.querySelectorAll('[data-gallery-item]');
     gsap.set(items, { opacity: 0, y: 24 });
     ScrollTrigger.batch(items, {
-      start: 'top 95%',
+      // Just before they come in, and quickly, so a fast flick meets photos.
+      start: 'top 105%',
       once: true,
       onEnter: (row) =>
         gsap.to(row, {
           opacity: 1,
           y: 0,
-          duration: 0.6,
+          duration: 0.4,
           ease: 'power1.out',
           stagger: 0.06,
         }),

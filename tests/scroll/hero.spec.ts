@@ -1,150 +1,204 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
-// The opening is her painting growing along the spray: the ink drawing sweeps
-// in from the bottom-left on its own at first view, and the colour follows it
-// as she scrolls.
-// Checked by hit-testing points of the art box: a layer only "hits" where its
-// sweep has uncovered it.
+// The opening is her name and a few warm lines, then a montage of her photos,
+// each a card that turns over to what the bride says.
 
-// Fractions of the art box. On phones the box is wider than the screen, so
-// both points must stay inside the visible middle of it.
-const REAR = [0.3, 0.72] as const; // lower-left, where the spray starts
-const LEAD = [0.7, 0.22] as const; // upper-right, uncovered last
-
-async function layersAt(page: Page, [fx, fy]: readonly [number, number]) {
-  const layers = await page.evaluate(
-    ([fx, fy]) => {
-      const box = document.querySelector('[data-art]')!.getBoundingClientRect();
-      const x = box.left + box.width * fx;
-      const y = box.top + box.height * fy;
-      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return null;
-      return document
-        .elementsFromPoint(x, y)
-        .map((el) => el.closest('[data-wipe]')?.getAttribute('data-wipe'))
-        .filter((v): v is string => Boolean(v));
-    },
-    [fx, fy] as const,
-  );
-  expect(layers, 'sample point must be on screen').not.toBeNull();
-  return layers!;
-}
-
-async function scrollToHeroEnd(page: Page) {
-  const end = Number(
-    await page.locator('[data-scene="hero"]').getAttribute('data-end'),
-  );
-  expect(end).toBeGreaterThan(0);
-  await page.evaluate((y) => window.scrollTo(0, y), end);
-  await page.waitForTimeout(1200);
-}
-
-test('the whole ink drawing appears on its own at first view', async ({
+test('the opening is a montage of her photos, without the painting', async ({
   page,
 }) => {
   await page.goto('/');
-  await page.waitForLoadState('load');
-  // It waits for the drawing to load, then takes 3.2s: allow for a busy CPU.
-  await expect
-    .poll(() => layersAt(page, LEAD), { timeout: 20_000 })
-    .toContain('line');
-  for (const point of [REAR, LEAD]) {
-    expect(await layersAt(page, point)).toContain('line');
-    expect(await layersAt(page, point)).not.toContain('color');
+  const hero = page.locator('[data-scene="hero"]');
+  expect(
+    await hero.locator('[data-photo]:visible').count(),
+  ).toBeGreaterThanOrEqual(6);
+  for (const alt of await hero
+    .locator('img')
+    .evaluateAll((els) => els.map((el) => el.getAttribute('alt'))))
+    expect(alt?.trim()).toBeTruthy();
+  await expect(hero.locator('[data-wipe], [data-flowers]')).toHaveCount(0);
+});
+
+test('every montage photo has one of the locked shapes', async ({ page }) => {
+  await page.goto('/');
+  // Before anything turns over, no words lie on the photos.
+  for (const back of await page.locator('[data-back]').all())
+    await expect(back).toBeHidden();
+  const ratios = await page
+    .locator('[data-photo]:visible [data-media]')
+    .evaluateAll((els) =>
+      els.map((el) => {
+        const {
+          offsetWidth: w,
+          offsetHeight: h,
+          parentElement,
+        } = el as HTMLElement & { parentElement: HTMLElement };
+        // It fills its slot, so neighbours sit where the layout puts them.
+        return { ratio: w / h, spare: parentElement.offsetHeight - h };
+      }),
+    );
+  for (const { ratio, spare } of ratios) {
+    expect(Math.min(Math.abs(ratio - 4 / 5), Math.abs(ratio - 1))).toBeLessThan(
+      0.02,
+    );
+    expect(Math.abs(spare)).toBeLessThanOrEqual(2);
   }
 });
 
-test('the drawing draws in with a soft edge that comes off once drawn', async ({
-  page,
-}) => {
-  const mask = () =>
-    page
-      .locator('[data-scene="hero"] [data-wipe="line"]')
-      .evaluate((el) => getComputedStyle(el).maskImage);
-  await page.goto('/', { waitUntil: 'domcontentloaded' });
-  expect(await mask()).toContain('linear-gradient');
-  // A moving mask re-rasterises every frame: none is left for scrolling.
-  // It waits for the drawing to load, then takes 3.2s: allow for a busy CPU.
-  await page.waitForLoadState('load');
-  await expect.poll(mask, { timeout: 20_000 }).toBe('none');
+test('nothing in the montage lies over a face', async ({ page }) => {
+  const sizes = [page.viewportSize()!];
+  if (sizes[0]!.width < 768) sizes.push({ width: 320, height: 640 });
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(1800);
+    const { covered, outside } = await page.evaluate(() => {
+      const pieces = [...document.querySelectorAll('[data-photo]')].filter(
+        (el) => el.checkVisibility(),
+      );
+      const covered: string[] = [];
+      for (const photo of pieces) {
+        const img = photo.querySelector('img')!;
+        const r = img.getBoundingClientRect();
+        // The CDN crops around the focal point; what is left of it is close to
+        // the point itself. A face reaches some way around it.
+        const [fx, fy] = getComputedStyle(img)
+          .objectPosition.split(' ')
+          .map((v) => parseFloat(v) / 100) as [number, number];
+        const x = r.left + r.width * fx;
+        const y = r.top + r.height * fy;
+        const reach = r.width * 0.15;
+        for (const other of pieces) {
+          if (other === photo) continue;
+          const o = other.getBoundingClientRect();
+          const later = Boolean(
+            photo.compareDocumentPosition(other) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+          );
+          if (
+            later &&
+            o.left < x + reach &&
+            o.right > x - reach &&
+            o.top < y + reach &&
+            o.bottom > y - reach
+          )
+            covered.push(img.alt);
+        }
+      }
+      return {
+        covered,
+        outside: pieces.filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < 0 || r.right > innerWidth;
+        }).length,
+      };
+    });
+    expect(covered, `${size.width} wide`).toEqual([]);
+    expect(outside).toBe(0);
+  }
 });
 
-// Shiri asked for softer flowers: nothing in the opening at full strength.
-test('the opening flowers stay soft, in ink and in colour', async ({
+test('a face shows on the first screen, phone toolbars and all', async ({
   page,
 }) => {
+  const size = page.viewportSize()!;
+  if (size.width < 768) await page.setViewportSize({ width: 390, height: 664 });
   await page.goto('/');
-  const layers = await page
-    .locator('[data-scene="hero"] [data-wipe]')
-    .evaluateAll((els) =>
-      els.map((el) => ({
-        opacity: Number(getComputedStyle(el).opacity),
-        filter: getComputedStyle(el.querySelector('[data-media]')!).filter,
-      })),
-    );
-  expect(layers).toHaveLength(2);
-  for (const { opacity } of layers) expect(opacity).toBeLessThanOrEqual(0.5);
-  expect(layers[0]!.filter).toContain('flowers-ink');
-  expect(layers[1]!.filter).toMatch(/saturate\(0\.\d+\)/);
+  const lead = await page.locator('[data-photo="1"]').boundingBox();
+  expect(lead!.y + lead!.height * 0.5).toBeLessThan(
+    page.viewportSize()!.height,
+  );
 });
 
-test('the scroll cue fades out with the name', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForLoadState('load');
-  await scrollToHeroEnd(page);
-  const opacity = (selector: string) =>
-    page
-      .locator(selector)
-      .evaluate((el) => Number(getComputedStyle(el).opacity));
-  expect(await opacity('[data-scene="hero"] [data-title]')).toBeLessThan(0.05);
-  expect(await opacity('[data-scene="hero"] [data-cue]')).toBeLessThan(0.05);
-});
-
-test('her painting has gone as the opening ends, the first words in', async ({
+test('a photo turns over to a quote and a name, one at a time', async ({
   page,
 }) => {
-  await page.goto('/');
-  await page.waitForLoadState('load');
-  await scrollToHeroEnd(page);
-  const opacity = (selector: string) =>
-    page
-      .locator(selector)
-      .first()
-      .evaluate((el) => {
-        let o = 1;
-        for (let n: Element | null = el; n; n = n.parentElement)
-          o *= Number(getComputedStyle(n).opacity);
-        return o;
+  const sizes = [page.viewportSize()!];
+  if (sizes[0]!.width < 768)
+    sizes.push({ width: 320, height: 640 }, { width: 430, height: 932 });
+  if (sizes[0]!.width > 1280) sizes.push({ width: 1280, height: 800 });
+  for (const size of sizes) {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await page.waitForLoadState('load');
+    await page.waitForTimeout(1300);
+    const buttons = page.locator('[data-turn-over]:visible');
+    const count = await buttons.count();
+    expect(count).toBe(await page.locator('[data-photo]:visible').count());
+    const said = new Set<string>();
+    for (let i = 0; i < count; i++) {
+      const card = page.locator('[data-photo]:visible').nth(i);
+      await buttons.nth(i).focus();
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(750);
+      await expect(page.locator('[data-turned]')).toHaveCount(1);
+      await expect(buttons.nth(i)).toHaveAttribute('aria-expanded', 'true');
+      const back = await card.locator('[data-back] figure').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        const slot = el.closest('[data-photo]')!;
+        const words = el.querySelector('blockquote')!.getBoundingClientRect();
+        const name = el.querySelector('figcaption')!.getBoundingClientRect();
+        return {
+          text: el.textContent.replace(/\s+/g, ' ').trim(),
+          name: el.querySelector('figcaption')!.textContent.trim(),
+          size: parseFloat(
+            getComputedStyle(el.querySelector('blockquote')!).fontSize,
+          ),
+          inside:
+            words.top >= r.top &&
+            name.bottom <= r.bottom &&
+            words.left >= r.left &&
+            words.right <= r.right,
+          onPage: r.left >= 0 && r.right <= innerWidth,
+          onTop:
+            document.elementFromPoint(x, y)?.closest('[data-photo]') === slot,
+        };
       });
-  expect(await opacity('[data-scene="hero"] [data-art]')).toBeLessThan(0.05);
-  expect(await opacity('[data-panel-text]')).toBeGreaterThan(0.5);
+      const at = `card ${i + 1}, ${size.width} wide`;
+      expect(back.inside, at).toBe(true);
+      expect(back.onPage, at).toBe(true);
+      expect(back.onTop, at).toBe(true);
+      expect(back.size, at).toBeGreaterThanOrEqual(14);
+      expect(back.name, at).toMatch(/^[א-ת ]+$/);
+      said.add(back.text);
+    }
+    expect(said.size).toBe(count);
+  }
 });
 
-test('scrolling paints the whole spray', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForLoadState('load');
-  await scrollToHeroEnd(page);
-  expect(await layersAt(page, LEAD)).toContain('color');
-});
-
-test('jumping to the bottom leaves the spray fully painted', async ({
+test('a tap turns a photo over, a second one or Escape turns it back', async ({
   page,
 }) => {
   await page.goto('/');
-  await page.waitForLoadState('load');
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.waitForTimeout(600);
-  await scrollToHeroEnd(page);
-  expect(await layersAt(page, LEAD)).toContain('color');
+  await page.waitForTimeout(1300);
+  const back = page.locator('[data-photo="1"] [data-back]');
+  const box = (await page.locator('[data-photo="1"]').boundingBox())!;
+  const tap = () => page.mouse.click(box.x + box.width / 2, box.y + 60);
+  await tap();
+  await expect(back).toBeVisible();
+  await tap();
+  await expect(back).toBeHidden();
+  await tap();
+  await expect(back).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(back).toBeHidden();
 });
 
-test('the whole painting shows with JavaScript disabled', async ({
-  browser,
-}) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto('/');
-  await expect(page.locator('h1').first()).toBeVisible();
-  expect(await layersAt(page, LEAD)).toContain('color');
-  expect(await layersAt(page, REAR)).toContain('color');
-  await context.close();
-});
+for (const [name, options] of [
+  ['reduced motion', { reducedMotion: 'reduce' }],
+  ['JavaScript disabled', { javaScriptEnabled: false }],
+] as const)
+  test(`the whole montage shows with ${name}`, async ({ browser }) => {
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    await page.goto('/');
+    await page.waitForTimeout(1800);
+    const opacities = await page
+      .locator('[data-photo]')
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
+    expect(opacities.length).toBeGreaterThan(0);
+    for (const o of opacities) expect(o).toBe('1');
+    await context.close();
+  });

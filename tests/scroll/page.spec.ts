@@ -26,6 +26,9 @@ test('the page title carries her name', async ({ page }) => {
 test('no call to action in the opening', async ({ page }) => {
   await page.goto('/');
   await expect(
-    page.locator('[data-scene="hero"] a, [data-scene="hero"] button'),
+    // The montage's buttons only turn its photos over.
+    page.locator(
+      '[data-scene="hero"] a, [data-scene="hero"] button:not([data-turn-over])',
+    ),
   ).toHaveCount(0);
 });

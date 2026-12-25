@@ -1,9 +1,10 @@
 ---
-// Opening scene: her name on a shaded-white stage while her painting grows
-// along the spray — the ink drawing draws itself at first view, then the
-// colour washes in behind it as she scrolls. The stage is native-sticky over a tall track, and only
-// transforms and opacity animate. No call to action here (spec §2).
-import type { HeroSection, MediaImage } from '../../lib/sanity/types';
+// The opening: her name and a few warm lines, then a montage of her photos.
+// A photo with a review is a card: a click or tap turns it over to the bride's
+// words and name. Photos take slots by their order in the data; the slots,
+// which differ by screen size, are in the styles below. No call to action here
+// (spec §2).
+import type { HeroSection } from '../../lib/sanity/types';
 import Media from '../media/Media.astro';
 
 interface Props {
@@ -12,170 +13,330 @@ interface Props {
 
 const { section } = Astro.props;
 
-// Decorative: alt is empty on purpose (brand-he accessibility rule).
-const layer = (image: MediaImage['image']): MediaImage => ({
-  kind: 'image',
-  alt: '',
-  aspectRatio: 'editorial',
-  image,
-});
-const layers = [
-  // Soft on purpose (Shiri's request): the drawing in light plum rather
-  // than black, and the colour as a faded wash, never at full strength.
-  { name: 'line', media: layer(section.art.line), tone: 'opacity-45' },
-  { name: 'color', media: layer(section.art.color), tone: 'opacity-30' },
-] as const;
+const SLOTS = 8;
+const photos = section.photos.slice(0, SLOTS);
+const turns = photos.some(({ review }) => review);
+// A longer one would not fit the back of a small photo on a phone. Fail the
+// build rather than ship it cut off.
+const MAX_QUOTE = 60;
+for (const { review } of photos)
+  if (review && review.quote.length > MAX_QUOTE)
+    throw new Error(
+      `The review by ${review.author} on a photo in the opening has ${review.quote.length} characters; a photo fits ${MAX_QUOTE}.`,
+    );
 ---
 
-<section data-scene="hero" class="relative h-scene">
-  {/* On phones the stage stops just short of the bottom edge: a sticky or fixed
-      layer touching it makes iOS Safari paint a flat strip along that edge,
-      which can stay on over the sections that follow. */}
-  <div class="sticky top-0 h-[calc(100svh-var(--spacing)*4)] overflow-hidden bg-surface md:h-svh">
-    <div data-powder aria-hidden="true">
-      <div class="absolute -start-24 bottom-1/4 size-96 bg-radial from-powder-peach to-transparent to-70% opacity-60 will-change-transform md:size-192 md:opacity-35"></div>
-      <div class="absolute -end-20 bottom-0 size-80 bg-radial from-powder-lilac to-transparent to-70% opacity-25 will-change-transform md:size-160 md:opacity-20"></div>
-      <div class="absolute start-1/4 top-1/4 size-72 bg-radial from-blush to-transparent to-70% opacity-40 will-change-transform md:size-144 md:opacity-25"></div>
-    </div>
-
-    <div class="absolute inset-x-0 top-44 flex justify-center md:top-1/2 md:-translate-y-1/2 md:justify-end md:pe-16">
-      <div
-        data-art
-        class="relative aspect-editorial w-7/4 shrink-0 will-change-transform md:w-full lg:w-4/5"
-        aria-hidden="true"
-      >
-        {layers.map(({ name, media, tone }) => (
-          <div
-            data-wipe={name}
-            class:list={['absolute inset-0 overflow-hidden', tone]}
-          >
-            <div class="absolute inset-0">
-              <Media
-                media={media}
-                fit="contain"
-                loading="eager"
-                widths={[800, 1200, 1600, 2000]}
-                sizes="(min-width: 1280px) 80vw, (min-width: 768px) 100vw, 175vw"
-                class="size-full"
-              />
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-
-    <div
-      data-title
-      class="absolute inset-x-0 top-0 ps-6 pt-16 md:top-auto md:bottom-0 md:pb-20 md:ps-16"
-    >
+<section
+  data-scene="hero"
+  class="relative z-10 overflow-x-clip px-6 pt-8 pb-4 md:px-16 md:pt-12"
+>
+  <div class="@container relative">
+    <div data-title class="lg:absolute lg:top-0 lg:start-0 lg:w-1/3">
       {/* mt-4 is what tests/wave1/tokens.spec.ts's source-glob test reads off the
           first h1 on /. Keep it on this heading. */}
-      <h1 class="font-display mt-4 text-6xl leading-none md:text-8xl">
+      <h1 class="mt-4 font-display text-6xl leading-none md:text-8xl">
         {section.name}
       </h1>
       <p class="mt-3 text-lg text-ink-muted md:text-xl">{section.subtitle}</p>
+      {section.lead && (
+        <p class="mt-4 max-w-prose text-lg leading-relaxed text-balance md:mt-6 md:text-xl">
+          {section.lead}
+        </p>
+      )}
+      {turns && (
+        <p data-hint class="mt-4 text-ink-muted md:text-lg">
+          לחצי על תמונה כדי לקרוא מה הכלה מספרת.
+        </p>
+      )}
     </div>
 
-    {section.scrollCue && (
-      <p
-        data-cue
-        class="absolute bottom-2 end-6 text-sm md:bottom-6 text-ink-muted md:end-16"
-      >
-        {section.scrollCue} ↓
-      </p>
-    )}
+    <div data-montage class="mt-8 grid md:mt-12 lg:mt-0">
+      {photos.map(({ media, review }, i) => (
+        <div data-photo={i + 1}>
+          <div data-lift class="relative size-full">
+            <div data-card class="relative size-full">
+              <Media
+                media={media}
+                loading={i < 3 ? 'eager' : 'lazy'}
+                widths={[320, 480, 720, 960]}
+                sizes={
+                  i === 0
+                    ? '(min-width: 80rem) 31vw, (min-width: 48rem) 43vw, 60vw'
+                    : '(min-width: 80rem) 25vw, (min-width: 48rem) 43vw, 60vw'
+                }
+                class="w-full rounded-card ring-4 ring-surface"
+              />
+              {review && (
+                <div data-back id={`photo-review-${i + 1}`}>
+                  <figure class="flex size-full flex-col justify-center rounded-card bg-surface-raised ring-1 ring-hairline">
+                    <blockquote class="font-display text-balance">
+                      {review.quote}
+                    </blockquote>
+                    <figcaption class="text-ink-muted">
+                      {review.author}
+                    </figcaption>
+                  </figure>
+                </div>
+              )}
+            </div>
+            {review && (
+              <button
+                type="button"
+                data-turn-over
+                aria-expanded="false"
+                aria-controls={`photo-review-${i + 1}`}
+                aria-label={`מה ${review.author} מספרת`}
+                class="absolute inset-0 cursor-pointer touch-manipulation rounded-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+              />
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
   </div>
 </section>
 
 <style>
-  /* On Media's own box, not the moving layer, so each filter is drawn once
-     into its layer rather than on every frame. The ink is InkFilter.astro's,
-     the same plum as the story's flowers. */
-  [data-wipe='line'] :global([data-media]) {
-    filter: url(#flowers-ink);
+  /* 48 square units across, so a slot of the right number of units has one of
+     the locked ratios exactly: 4:5 in fours by fives, 1:1 in anything.
+     grid-area is row / column / rows / columns; column 1 is at the right. */
+  [data-montage] {
+    grid-template-columns: repeat(48, minmax(0, 1fr));
+    grid-auto-rows: calc(100cqw / 48);
   }
-  [data-wipe='color'] :global([data-media]) {
-    filter: saturate(0.6);
+  [data-photo='1'] {
+    grid-area: 1 / 1 / span 40 / span 32;
   }
-  /* A phone on its side: the painting stays beside the name, not under it. */
-  @media (max-height: 30rem) {
-    [data-art] {
-      width: 100svh;
+  [data-photo='2'] {
+    grid-area: 21 / 28 / span 21 / span 21;
+  }
+  [data-photo='3'] {
+    grid-area: 5 / 35 / span 14 / span 14;
+  }
+  [data-photo='4'] {
+    grid-area: 44 / 25 / span 30 / span 24;
+  }
+  [data-photo='5'] {
+    grid-area: 47 / 1 / span 22 / span 22;
+  }
+  [data-photo='6'] {
+    grid-area: 76 / 17 / span 40 / span 32;
+  }
+  [data-photo='7'] {
+    grid-area: 96 / 1 / span 25 / span 20;
+  }
+  [data-photo='8'] {
+    grid-area: 79 / 1 / span 14 / span 14;
+  }
+  /* A card turned over grows to where its words read well, over its
+     neighbours, from the edge of the page it sits by so it stays on it. */
+  [data-photo] {
+    --grow: 1;
+    --from: 50%;
+  }
+  [data-photo='2'] {
+    --grow: 1.25;
+    --from: 0%;
+  }
+  [data-photo='3'] {
+    --grow: 1.8;
+    --from: 0%;
+  }
+  [data-photo='5'],
+  [data-photo='7'] {
+    --grow: 1.25;
+    --from: 100%;
+  }
+  [data-photo='8'] {
+    --grow: 1.8;
+    --from: 100%;
+  }
+  [data-photo] {
+    perspective: 75rem;
+    transition: z-index 0s 0.6s;
+  }
+  [data-lift] {
+    transform-origin: var(--from) 50%;
+    transition: scale 0.6s cubic-bezier(0.3, 0.1, 0.2, 1);
+  }
+  [data-card] {
+    transform-style: preserve-3d;
+    transition: rotate 0.6s cubic-bezier(0.3, 0.1, 0.2, 1);
+  }
+  [data-card] > * {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+  /* Laid out at the size it grows to, so its words are never stretched. */
+  [data-back] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% * var(--grow));
+    height: calc(100% * var(--grow));
+    transform-origin: 0 0;
+    transform: scale(calc(1 / var(--grow))) translateX(100%) rotateY(180deg);
+    container-type: size;
+    visibility: hidden;
+    transition: visibility 0s 0.6s;
+  }
+  [data-back] figure {
+    padding: 8cqmin;
+    gap: 4cqmin;
+  }
+  [data-back] blockquote {
+    font-size: clamp(var(--text-sm), 10cqmin, var(--text-4xl));
+    line-height: var(--leading-snug);
+  }
+  [data-back] figcaption {
+    font-size: clamp(var(--text-sm), 6cqmin, var(--text-xl));
+  }
+  [data-photo][data-turned] {
+    z-index: 1;
+    transition-delay: 0s;
+  }
+  [data-turned] [data-lift] {
+    scale: var(--grow);
+  }
+  [data-turned] [data-card] {
+    rotate: y 180deg;
+  }
+  [data-turned] [data-back] {
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  /* Turning over takes a script. */
+  @media (scripting: none) {
+    [data-turn-over],
+    [data-hint] {
+      display: none;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    [data-photo] {
+      --grow: 1;
+    }
+    [data-photo='3'] {
+      --grow: 1.6;
+    }
+    [data-photo='1'] {
+      grid-area: 1 / 1 / span 30 / span 24;
+    }
+    [data-photo='2'] {
+      grid-area: 4 / 26 / span 18 / span 18;
+    }
+    [data-photo='3'] {
+      grid-area: 66 / 41 / span 8 / span 8;
+    }
+    [data-photo='4'] {
+      grid-area: 23 / 26 / span 25 / span 20;
+    }
+    [data-photo='5'] {
+      grid-area: 33 / 1 / span 18 / span 18;
+    }
+    [data-photo='6'] {
+      grid-area: 49 / 20 / span 25 / span 20;
+    }
+    [data-photo='7'] {
+      grid-area: 53 / 1 / span 20 / span 16;
+    }
+    [data-photo='8'] {
+      display: none;
+    }
+  }
+
+  @media (min-width: 80rem) {
+    [data-photo='3'] {
+      --grow: 1;
+    }
+    [data-photo='1'] {
+      grid-area: 1 / 19 / span 20 / span 16;
+    }
+    [data-photo='2'] {
+      grid-area: 3 / 36 / span 13 / span 13;
+    }
+    [data-photo='3'] {
+      grid-area: 31 / 1 / span 8 / span 8;
+    }
+    [data-photo='4'] {
+      grid-area: 17 / 36 / span 15 / span 12;
+    }
+    [data-photo='5'] {
+      grid-area: 22 / 23 / span 12 / span 12;
+    }
+    [data-photo='6'] {
+      grid-area: 22 / 10 / span 15 / span 12;
+    }
+    [data-photo='7'] {
+      grid-area: 20 / 1 / span 10 / span 8;
+    }
+  }
+
+  /* The words above it do not grow with a wider montage: the first column
+     moves up under them. */
+  @container (min-width: 80rem) {
+    [data-photo='7'] {
+      grid-row-start: 17;
+    }
+    [data-photo='3'] {
+      grid-row-start: 28;
+    }
+  }
+  @container (min-width: 100rem) {
+    [data-photo='7'] {
+      grid-row-start: 14;
+    }
+    [data-photo='3'] {
+      grid-row-start: 25;
+    }
+  }
+
+  /* The montage is laid out once, a piece at a time, as the page opens. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-photo] {
+      animation: lay-down 0.8s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+    }
+    [data-photo='2'],
+    [data-photo='3'] {
+      animation-delay: 0.15s;
+    }
+    [data-photo='4'],
+    [data-photo='5'],
+    [data-photo='6'],
+    [data-photo='7'],
+    [data-photo='8'] {
+      animation-delay: 0.3s;
+    }
+  }
+  @keyframes lay-down {
+    from {
+      opacity: 0;
+      scale: 1.04;
     }
   }
 </style>
 
 <script>
-  import { gsap, ScrollTrigger } from '../../lib/motion/gsap';
-  import { createSweep } from '../../lib/motion/sweep';
-
-  // How long the ink drawing takes to draw itself at first view, in seconds.
-  const DRAW_IN = 3.2;
-
-  function whenLoaded(img: HTMLImageElement | null, timeout: number) {
-    return new Promise<void>((resolve) => {
-      if (!img || img.complete) return resolve();
-      img.addEventListener('load', () => resolve(), { once: true });
-      img.addEventListener('error', () => resolve(), { once: true });
-      setTimeout(resolve, timeout);
+  // One card is turned over at a time; a second tap or Escape turns it back.
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-photo]')];
+  const turn = (card: HTMLElement, over: boolean) => {
+    card.toggleAttribute('data-turned', over);
+    card
+      .querySelector('[data-turn-over]')
+      ?.setAttribute('aria-expanded', String(over));
+  };
+  const turnBack = (except?: HTMLElement) => {
+    for (const card of cards)
+      if (card !== except && card.hasAttribute('data-turned'))
+        turn(card, false);
+  };
+  for (const card of cards)
+    card.querySelector('[data-turn-over]')?.addEventListener('click', () => {
+      turnBack(card);
+      turn(card, !card.hasAttribute('data-turned'));
     });
-  }
-
-  for (const scene of document.querySelectorAll<HTMLElement>(
-    '[data-scene="hero"]',
-  )) {
-    const box = scene.querySelector<HTMLElement>('[data-art]');
-    const words = scene.querySelectorAll('[data-title], [data-cue]');
-    const powder = scene.querySelectorAll('[data-powder] > *');
-    if (!box) continue;
-
-    const layer = (name: string) =>
-      box.querySelector<HTMLElement>(`[data-wipe="${name}"]`)!;
-    // The drawing plays on its own, with a soft edge; the colour follows
-    // scroll only, with a crisp one (see sweep.ts on soft edges and scroll).
-    const line = createSweep(box, layer('line'), { edge: 'mask' });
-    const color = createSweep(box, layer('color'));
-    const state = { line: 0, color: 0 };
-    const render = () => {
-      line.render(state.line);
-      color.render(state.color);
-    };
-    const layout = () => {
-      line.layout();
-      color.layout();
-      render();
-    };
-    layout();
-    ScrollTrigger.addEventListener('refresh', layout);
-
-    const tl = gsap.timeline({
-      defaults: { ease: 'none' },
-      scrollTrigger: {
-        trigger: scene,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: 0.5,
-        onRefresh: (self) => {
-          scene.dataset.end = String(Math.round(self.end));
-        },
-      },
-    });
-    // Colour first, then the name and cue lift away, then the art fades out
-    // as the story's first words rise over it: no stretch where nothing
-    // moves, and no other flowers over her painting.
-    tl.to(state, { color: 1, duration: 0.6, onUpdate: render }, 0)
-      // No zoom on the art: scaling it re-rasterised both layers every frame.
-      .to(powder, { yPercent: -18, duration: 1 }, 0)
-      .to(words, { opacity: 0, y: -32, duration: 0.2 }, 0.5)
-      .to(box, { opacity: 0, duration: 0.25 }, 0.75);
-
-    whenLoaded(box.querySelector('[data-wipe="line"] img'), 1200).then(() => {
-      gsap.to(state, {
-        line: 1,
-        duration: DRAW_IN,
-        ease: 'sine.inOut',
-        onUpdate: render,
-      });
-    });
-  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') turnBack();
+  });
 </script>

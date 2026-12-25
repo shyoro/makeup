@@ -30,10 +30,14 @@ export default defineConfig({
     // PUBLIC_CONTACT_*: her real number lives only in .env (spec 3.1: the
     // repo must not make it scrapable). Tests build with this obviously fake
     // one instead; a variable set here beats the .env file.
+    //
+    // PUBLIC_SAMPLE_REVIEWS: tests cover the reviews with the placeholder ones,
+    // which other builds leave out (web/src/lib/sanity/mock-reviews.ts).
     env: {
       ASTRO_PREVIEW_BACKGROUND: '1',
       PUBLIC_CONTACT_PHONE: '+972-50-000-0000',
       PUBLIC_CONTACT_WHATSAPP: 'https://wa.me/972500000000',
+      PUBLIC_SAMPLE_REVIEWS: '1',
     },
   },
   use: { baseURL: `http://localhost:${PORT}` },

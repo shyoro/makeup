@@ -1,0 +1,54 @@
+---
+// How it goes with her, step by step, beside a photo. The
+// steps are a real sequence, so they are numbered.
+import { keepShortWords } from '../../../lib/text';
+import type { StorySteps } from '../../../lib/sanity/types';
+import Media from '../../media/Media.astro';
+
+interface Props {
+  block: StorySteps;
+}
+
+const { block } = Astro.props;
+---
+
+<section
+  data-steps
+  aria-labelledby={`${block._key}-title`}
+  class="relative z-10 grid gap-10 bg-surface px-6 py-section md:grid-cols-5 md:gap-12 md:px-16 lg:items-center lg:gap-24"
+>
+  <div class="contents lg:col-span-3 lg:block">
+    <h2
+      id={`${block._key}-title`}
+      class="font-display text-5xl leading-tight text-balance md:col-span-5 md:text-7xl"
+    >
+      {keepShortWords(block.title)}
+    </h2>
+    <ol class="flex flex-col gap-8 md:col-span-3 md:gap-10 lg:mt-12">
+      {block.steps.map((step, i) => (
+        <li class="flex items-baseline gap-5 md:gap-8">
+          <span
+            aria-hidden="true"
+            class="w-10 shrink-0 font-display text-6xl leading-none text-ink-muted md:w-14 md:text-7xl"
+          >
+            {i + 1}
+          </span>
+          <div>
+            <h3 class="font-display text-3xl leading-tight md:text-4xl">
+              {step.title}
+            </h3>
+            <p class="mt-2 max-w-prose text-lg leading-relaxed text-balance md:text-xl">
+              {step.body}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+  <Media
+    media={block.media}
+    widths={[480, 720, 960]}
+    sizes="(min-width: 48rem) 38vw, 88vw"
+    class="w-full rounded-card md:col-span-2"
+  />
+</section>

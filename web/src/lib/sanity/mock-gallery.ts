@@ -8,12 +8,16 @@ export const mockGallery: StoryGallery = {
   _type: 'gallery',
   _key: 'gallery',
   title: 'לכל כלה סגנון משלה',
-  body: 'מראה טבעי וזוהר, עיניים מעושנות או משהו רך ורומנטי. בחרי תמונה כדי לראות אותה מקרוב.',
+  body: [
+    'מראה טבעי וזוהר, עיניים מעושנות או משהו רך ורומנטי: לכל אחת מהכלות כאן היה חלום אחר.',
+    'בחרי תמונה כדי לראות אותה מקרוב, ושימי לב אילו מהן נוגעות בך. משם קל להתחיל לדבר.',
+  ],
   styles: [
     {
       _key: 'natural',
       name: 'טבעי וזוהר',
-      description: 'עור קורן, סומק עדין ושפתיים בגוון רך.',
+      description:
+        'עור קורן, סומק עדין ושפתיים בגוון רך, בשביל מי שרוצה להיראות כמו עצמה, רק מוארת יותר.',
       items: [
         photo(
           'image-37c2b5495b797967284a581f1616c98c1c0122eb-960x1280-jpg',
@@ -62,7 +66,8 @@ export const mockGallery: StoryGallery = {
     {
       _key: 'smoky',
       name: 'עיניים מעושנות',
-      description: 'מבט עמוק ושפתיים בגוון טבעי.',
+      description:
+        'מבט עמוק ושפתיים בגוון טבעי. דרמה במינון הנכון, שנשארת אלגנטית גם מקרוב.',
       items: [
         photo(
           'image-5c87ed5e252b0af6f9ef02892159a679e1f3095b-853x1280-jpg',
@@ -90,7 +95,8 @@ export const mockGallery: StoryGallery = {
     {
       _key: 'romantic',
       name: 'רך ורומנטי',
-      description: 'גוונים ורדרדים, תחרה ושיער פזור.',
+      description:
+        'גוונים ורדרדים, תחרה ושיער פזור. מראה חולמני לכלה שאוהבת קווים עדינים.',
       items: [
         photo(
           'image-3676e51808d72e65f00c15e0a5374eb2e66b7391-640x960-jpg',
@@ -122,7 +128,8 @@ export const mockGallery: StoryGallery = {
     {
       _key: 'hair',
       name: 'שיער',
-      description: 'קוקו גלי, צמות ואסופים, עם סיכה או סרט לסיום.',
+      description:
+        'קוקו גלי, צמות ואסופים, עם סיכה או סרט לסיום. השיער והאיפור משלימים זה את זה.',
       items: [
         photo(
           'image-302c3899a3156f48e00bea9be4585217085f0b91-863x1280-jpg',
@@ -154,7 +161,8 @@ export const mockGallery: StoryGallery = {
     {
       _key: 'morning',
       name: 'הבוקר של החתונה',
-      description: 'רגעי ההכנות, והפרטים שמחכים לצידך.',
+      description:
+        'רגעי ההכנות והפרטים שמחכים לצידך: הנעליים, הזר, הבושם והצחוק שביניהם.',
       items: [
         photo(
           'image-f4e09c99bd3332242a87b7eacb46b6bf8e46f2fe-720x1280-jpg',
@@ -212,7 +220,7 @@ export const mockGallery: StoryGallery = {
     {
       _key: 'together',
       name: 'יחד',
-      description: 'זוגות, ביום שלהם.',
+      description: 'זוגות, ביום שלהם. כי בסוף, המבט הזה הוא כל הסיפור.',
       items: [
         photo(
           'image-7a09bab517a3127150c43d4d396dc2040423efb2-852x1280-jpg',
