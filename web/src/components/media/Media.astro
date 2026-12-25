@@ -2,19 +2,21 @@
 // The one place a raw <img> is allowed (CLAUDE.md hard rule 5). The box's
 // shape comes from the locked aspect ratio in CSS, never from the asset, so
 // the slot is sized before the image loads. Video is not built yet (parent
-// spec §7); only kind: 'image' exists in MediaImage.
-import type { MediaImage } from '../../lib/sanity/types';
+// spec §7); besides her photos there are only the pictures the build paints
+// (lib/paint.ts).
+import type { LocalImage, MediaImage } from '../../lib/sanity/types';
 import { imageSrcSet, type ImageFit } from '../../lib/sanity/image';
 
 interface Props {
-  media: MediaImage;
-  sizes: string;
+  media: MediaImage | LocalImage;
+  /** Needed for a photo; a local picture comes in one size. */
+  sizes?: string;
   loading?: 'lazy' | 'eager';
+  /** The first photo she sees: fetched before the rest. One per page. */
+  priority?: boolean;
   /** See ImageFit; default crops to the locked ratio. */
   fit?: ImageFit;
   widths?: number[];
-  /** Black and white. */
-  mono?: boolean;
   class?: string;
 }
 
@@ -22,21 +24,20 @@ const {
   media,
   sizes,
   loading = 'lazy',
+  priority = false,
   fit = 'cover',
   widths,
-  mono = false,
   class: className,
 } = Astro.props;
-const { src, srcset } = imageSrcSet(media.image, media.aspectRatio, {
-  widths,
-  fit,
-  mono,
-});
+const { src, srcset } =
+  media.kind === 'local'
+    ? { src: media.src, srcset: undefined }
+    : imageSrcSet(media.image, media.aspectRatio, { widths, fit });
 
 // Where the browser crops a photo, keep its focal point in frame. 'cover' is
 // already cropped around it at the CDN, but a slot may trim a little more;
 // 'contain' never crops.
-const hotspot = media.image.hotspot;
+const hotspot = media.kind === 'image' ? media.image.hotspot : undefined;
 const focus =
   fit !== 'contain' && hotspot
     ? `object-position: ${Math.round(hotspot.x * 100)}% ${Math.round(hotspot.y * 100)}%`
@@ -61,6 +62,7 @@ const aspectClass = {
     alt={media.alt}
     loading={loading}
     decoding="async"
+    fetchpriority={priority ? 'high' : undefined}
     style={focus}
     class:list={[
       'absolute inset-0 size-full',

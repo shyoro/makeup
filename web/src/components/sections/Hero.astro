@@ -65,6 +65,7 @@ for (const { text, by } of photos)
               <Media
                 media={media}
                 loading={i < 3 ? 'eager' : 'lazy'}
+                priority={i === 0}
                 widths={[320, 480, 720, 960]}
                 sizes={
                   i === 0
@@ -160,11 +161,13 @@ for (const { text, by } of photos)
     transform-origin: var(--from) 50%;
     transition: scale 0.6s cubic-bezier(0.3, 0.1, 0.2, 1);
   }
-  [data-card] {
+  [data-live] [data-card] {
     transform-style: preserve-3d;
+  }
+  [data-card] {
     transition: rotate 0.6s cubic-bezier(0.3, 0.1, 0.2, 1);
   }
-  [data-card] > * {
+  [data-live] [data-card] > * {
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
   }
@@ -321,7 +324,22 @@ for (const { text, by } of photos)
 <script>
   // One card is turned over at a time; a second tap or Escape turns it back.
   const cards = [...document.querySelectorAll<HTMLElement>('[data-photo]')];
+  // Its two sides are layers in 3D only while it turns or lies turned over:
+  // left on, every card would cost the phone two layers for the whole page.
+  const TURN = 700;
+  const settling = new Map<HTMLElement, ReturnType<typeof setTimeout>>();
   const turn = (card: HTMLElement, over: boolean) => {
+    // Quick taps: an earlier turn back must not end this one's 3D.
+    clearTimeout(settling.get(card));
+    if (over) {
+      card.setAttribute('data-live', '');
+      // Drawn once like that before it starts to turn.
+      card.getBoundingClientRect();
+    } else
+      settling.set(
+        card,
+        setTimeout(() => card.removeAttribute('data-live'), TURN),
+      );
     card.toggleAttribute('data-turned', over);
     card
       .querySelector('[data-turn-over]')

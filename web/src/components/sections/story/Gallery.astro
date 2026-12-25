@@ -117,6 +117,15 @@ const slides = styles.flatMap((style) =>
 </div>
 
 <style>
+  [data-gallery-item]:not([data-wait]) {
+    transition:
+      opacity 0.4s ease-out,
+      translate 0.4s ease-out;
+  }
+  [data-gallery-item][data-wait] {
+    opacity: 0;
+    translate: 0 calc(var(--spacing) * 6);
+  }
   /* A row is as high as a one-cell portrait is at the locked 4:5, worked out
      from the grid's width, so rows of only wide photos keep their height, every
      row ends level and nothing waits for an image. */
@@ -137,27 +146,18 @@ const slides = styles.flatMap((style) =>
 </style>
 
 <script>
-  import { gsap, ScrollTrigger } from '../../../lib/motion/gsap';
+  import { arrive } from '../../../lib/motion/arrive';
+  import { ScrollTrigger } from '../../../lib/motion/gsap';
 
   for (const gallery of document.querySelectorAll<HTMLElement>(
     '[data-gallery]',
   )) {
-    // Photos come up softly, a row at a time, as they scroll in. Opacity
-    // rather than visibility, so the keyboard still reaches all of them.
-    const items = gallery.querySelectorAll('[data-gallery-item]');
-    gsap.set(items, { opacity: 0, y: 24 });
-    ScrollTrigger.batch(items, {
-      // Just before they come in, and quickly, so a fast flick meets photos.
-      start: 'top 105%',
-      once: true,
-      onEnter: (row) =>
-        gsap.to(row, {
-          opacity: 1,
-          y: 0,
-          duration: 0.4,
-          ease: 'power1.out',
-          stagger: 0.06,
-        }),
+    // Photos come up softly, a row at a time, as they scroll in: just before
+    // they show, and quickly, so a fast flick meets photos. Opacity rather than
+    // visibility, so the keyboard still reaches all of them.
+    arrive(gallery.querySelectorAll<HTMLElement>('[data-gallery-item]'), {
+      margin: '5%',
+      stagger: 60,
     });
 
     const bar = gallery.querySelector<HTMLElement>('[data-gallery-nav] ul');
@@ -173,6 +173,9 @@ const slides = styles.flatMap((style) =>
     const mark = (link: HTMLAnchorElement) => {
       for (const l of links) l.removeAttribute('aria-current');
       link.setAttribute('aria-current', 'true');
+      show(link);
+    };
+    const show = (link: HTMLAnchorElement) => {
       const l = link.getBoundingClientRect();
       const b = bar.getBoundingClientRect();
       const left =
@@ -197,6 +200,8 @@ const slides = styles.flatMap((style) =>
         end: 'bottom 30%',
         onToggle: ({ isActive }) => isActive && mark(link),
       });
+      // Reached with the keyboard, a name at the end may be off the screen.
+      link.addEventListener('focus', () => show(link));
       link.addEventListener('click', (event) => {
         event.preventDefault();
         chapter.scrollIntoView({ behavior: behavior() });

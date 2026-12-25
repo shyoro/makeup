@@ -32,3 +32,33 @@ test('no call to action in the opening', async ({ page }) => {
     ),
   ).toHaveCount(0);
 });
+
+test('on a slow reload part-way down, what is on screen stays', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.waitForLoadState('load');
+  await page
+    .locator('[data-words]')
+    .nth(1)
+    .evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(1500);
+  await page.route('**/*.js', async (route) => {
+    await new Promise((done) => setTimeout(done, 600));
+    await route.continue();
+  });
+  await page.reload();
+  const gone = await page.evaluate(async () => {
+    const t0 = performance.now();
+    let gone = 0;
+    while (performance.now() - t0 < 800) {
+      await new Promise(requestAnimationFrame);
+      for (const el of document.querySelectorAll('[data-wait]')) {
+        const r = el.getBoundingClientRect();
+        if (r.top < innerHeight * 0.8 && r.bottom > innerHeight * 0.2) gone++;
+      }
+    }
+    return gone;
+  });
+  expect(gone).toBe(0);
+});
