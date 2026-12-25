@@ -1,0 +1,68 @@
+---
+// What brides say. The first is set large across the page; the rest run in
+// two columns from tablets, the second starting lower, so they read as a
+// page of letters rather than a grid of cards.
+import { keepShortWords } from '../../../lib/text';
+import type { Review } from '../../../lib/sanity/types';
+
+interface Props {
+  title: string;
+  items: Review[];
+}
+
+const { title, items } = Astro.props;
+const [first, ...rest] = items;
+// Taken in turn, so each column keeps even gaps whatever the quotes' lengths.
+const columns = [0, 1].map((c) => rest.filter((_, i) => i % 2 === c));
+---
+
+<section
+  data-reviews
+  aria-labelledby="reviews-title"
+  class="relative z-10 bg-surface px-6 py-section md:px-16 md:py-24"
+>
+  <h2
+    id="reviews-title"
+    class="font-display text-5xl leading-tight text-balance md:text-7xl"
+  >
+    {keepShortWords(title)}
+  </h2>
+  {items.some((r) => r.sample) && (
+    <p data-sample-note class="mt-3 text-base text-ink-muted md:text-lg">
+      המלצות לדוגמה, עד שיגיעו לכאן המילים של הכלות עצמן.
+    </p>
+  )}
+  {first && (
+    <figure data-review class="mt-10 md:mt-16 lg:w-3/4">
+      <blockquote class="font-display text-3xl leading-snug text-balance md:text-5xl md:leading-tight">
+        {first.quote}
+      </blockquote>
+      <figcaption class="mt-4 text-lg text-ink-muted md:mt-6 md:text-xl">
+        {first.author}
+      </figcaption>
+    </figure>
+  )}
+  {rest.length > 0 && (
+    <div class="mt-12 flex flex-col gap-10 md:mt-20 md:flex-row md:gap-16 lg:gap-24">
+      {columns.map((column, c) => (
+        <div
+          class:list={[
+            'flex flex-col gap-10 md:flex-1 md:gap-16',
+            c === 1 && 'md:pt-16',
+          ]}
+        >
+          {column.map((review) => (
+            <figure data-review>
+              <blockquote class="font-display text-2xl leading-snug text-balance md:text-3xl md:leading-snug">
+                {review.quote}
+              </blockquote>
+              <figcaption class="mt-3 text-ink-muted md:text-lg">
+                {review.author}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      ))}
+    </div>
+  )}
+</section>

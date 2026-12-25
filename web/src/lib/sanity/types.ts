@@ -13,18 +13,28 @@ export type AspectName = 'hero' | 'portrait' | 'editorial' | 'avatar';
 export interface MediaImage {
   kind: 'image';
   alt: string;
+  /** Shown with the photo, when it needs a word: before and after, say. */
   caption?: string;
   aspectRatio: AspectName;
   image: SanityImageRef;
 }
 
-/**
- * Her painting in two aligned layers of the same size: the ink drawing alone,
- * and the finished colour work. Both are transparent cut-outs held in Sanity.
- */
-export interface PaintedArt {
-  line: SanityImageRef;
-  color: SanityImageRef;
+/** What a bride wrote, in her words. */
+export interface Review {
+  _key: string;
+  /** One paragraph. */
+  quote: string;
+  author: string;
+  /** Placeholder copy, not a real bride's words: left out of the live site
+   *  (mock-reviews.ts). */
+  sample?: boolean;
+}
+
+/** A photo in the opening. With a review it is a card that turns over to it. */
+export interface MontagePhoto {
+  media: MediaImage;
+  /** By the bride in this very photo; up to 60 characters. */
+  review?: Omit<Review, '_key'>;
 }
 
 export interface HeroSection {
@@ -32,8 +42,10 @@ export interface HeroSection {
   _key: string;
   name: string;
   subtitle: string;
-  scrollCue?: string;
-  art: PaintedArt;
+  /** A few warm lines under her name. */
+  lead?: string;
+  /** Her photos, in the montage's slot order (see Hero.astro). */
+  photos: MontagePhoto[];
 }
 
 /** A full-screen photo the story passes through. */
@@ -48,7 +60,8 @@ export interface StoryText {
   _type: 'text';
   _key: string;
   title: string;
-  body: string;
+  /** Paragraphs, in order; the same in every block below. */
+  body: string[];
   /** Set it larger and centred, as the story's statement line. */
   statement?: boolean;
 }
@@ -58,6 +71,41 @@ export interface StoryPair {
   _type: 'pair';
   _key: string;
   items: [MediaImage, MediaImage];
+}
+
+/** One makeup style in the gallery, with its photos in order. */
+export interface GalleryStyle {
+  /** Also names the style's link target on the page, so Latin letters. */
+  _key: string;
+  name: string;
+  description: string;
+  items: MediaImage[];
+}
+
+/** Her photos in a grid, by style; each opens in a full-screen carousel. */
+export interface StoryGallery {
+  _type: 'gallery';
+  _key: string;
+  title: string;
+  body: string[];
+  styles: GalleryStyle[];
+}
+
+/** How it goes, step by step, beside a photo. */
+export interface StorySteps {
+  _type: 'steps';
+  _key: string;
+  title: string;
+  media: MediaImage;
+  steps: { title: string; body: string }[];
+}
+
+/** What brides say; the first one is set large. */
+export interface StoryReviews {
+  _type: 'reviews';
+  _key: string;
+  title: string;
+  items: Review[];
 }
 
 /** A link to act on; where it points comes from Sanity, never the code. */
@@ -73,21 +121,26 @@ export interface StoryClosing {
   _type: 'closing';
   _key: string;
   title: string;
-  body: string;
+  body: string[];
   action: Action;
   /** Her number, shown under the action; from siteSettings (parent spec §5). */
   phone?: string;
 }
 
-export type StoryBlock = StoryScene | StoryText | StoryPair | StoryClosing;
+export type StoryBlock =
+  | StoryScene
+  | StoryText
+  | StoryPair
+  | StoryGallery
+  | StorySteps
+  | StoryReviews
+  | StoryClosing;
 
 export interface PortfolioSection {
   _type: 'portfolio';
   _key: string;
   title: string;
-  intro?: string;
-  /** Mock only until pricing comes from Sanity botKnowledge (parent spec §3.2). */
-  startingPrice?: number;
+  intro?: string[];
   /** Her ink drawing, shown in black and white behind the text sections. */
   flowers?: SanityImageRef;
   /** In reading order; she can reorder, add and remove them. */

@@ -1,0 +1,206 @@
+---
+// Her photos as a look book: one chapter per style, each a name, a line about
+// the look, and its photos in a grid with one or more leads among small ones
+// (lib/gallery.ts works out which). A bar of style names stays at the top of
+// the screen while the gallery passes, to jump between them. Every photo opens
+// the carousel (Carousel.astro), which runs through all of them in this order.
+import { isWide, leadPhotos } from '../../../lib/gallery';
+import type { GalleryStyle } from '../../../lib/sanity/types';
+import Media from '../../media/Media.astro';
+import Carousel from './Carousel.astro';
+
+interface Props {
+  styles: GalleryStyle[];
+}
+
+const { styles } = Astro.props;
+
+let n = 0;
+const chapters = styles.map((style) => {
+  const leads = leadPhotos(style.items);
+  return {
+    ...style,
+    id: `style-${style._key}`,
+    photos: style.items.map((media) => ({
+      media,
+      index: n++,
+      lead: leads.has(media),
+      wide: isWide(media),
+    })),
+  };
+});
+const slides = styles.flatMap((style) =>
+  style.items.map((media) => ({ media, style: style.name })),
+);
+---
+
+<div data-gallery class="relative z-10 pb-section">
+  <nav
+    data-gallery-nav
+    aria-label="סגנונות בגלריה"
+    class="sticky top-0 z-10 border-b border-hairline bg-surface"
+  >
+    <ul class="flex gap-5 overflow-x-auto px-6 [scrollbar-width:none] md:gap-10 md:px-16">
+      {chapters.map((chapter) => (
+        <li class="shrink-0">
+          <a
+            href={`#${chapter.id}`}
+            class="flex min-h-12 min-w-11 touch-manipulation items-center justify-center border-b-2 border-transparent text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink aria-[current]:border-ink aria-[current]:text-ink md:min-h-14 md:text-lg"
+          >
+            {chapter.name}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </nav>
+
+  {chapters.map((chapter) => (
+    <section
+      id={chapter.id}
+      data-gallery-style
+      aria-labelledby={`${chapter.id}-name`}
+      class="scroll-mt-12 px-6 pt-12 md:scroll-mt-14 md:px-16 md:pt-section"
+    >
+      <h3
+        id={`${chapter.id}-name`}
+        class="font-display text-4xl leading-tight md:text-5xl"
+      >
+        {chapter.name}
+      </h3>
+      <p class="mt-2 max-w-prose text-lg leading-relaxed text-balance text-ink-muted md:text-xl">
+        {chapter.description}
+      </p>
+      <div class="@container mt-6 md:mt-8">
+        <ul
+          data-gallery-grid
+          class="grid grid-flow-dense grid-cols-2 gap-3 md:grid-cols-4 md:gap-4"
+        >
+          {chapter.photos.map(({ media, index, lead, wide }) => (
+            <li
+              data-gallery-item={lead ? 'lead' : wide ? 'wide' : 'small'}
+              class:list={[
+                lead && 'col-span-2 row-span-2',
+                wide && 'col-span-2',
+              ]}
+            >
+              <button
+                type="button"
+                data-open={index}
+                aria-haspopup="dialog"
+                class="group relative block size-full touch-manipulation cursor-pointer overflow-hidden rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              >
+                {/* Each fills its cells, whose shape the grid sets below. */}
+                <Media
+                  media={media}
+                  widths={[320, 480, 720, 960]}
+                  sizes={
+                    lead || wide
+                      ? '(min-width: 768px) 46vw, 88vw'
+                      : '(min-width: 768px) 22vw, 43vw'
+                  }
+                  class="aspect-auto size-full transition-opacity group-hover:opacity-90"
+                />
+                {media.caption && (
+                  <span class="absolute start-3 bottom-3 rounded-card bg-surface px-3 py-1 text-sm md:text-base">
+                    {media.caption}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  ))}
+
+  <Carousel slides={slides} />
+</div>
+
+<style>
+  /* A row is as high as a one-cell portrait is at the locked 4:5, worked out
+     from the grid's width, so rows of only wide photos keep their height, every
+     row ends level and nothing waits for an image. */
+  [data-gallery-grid] {
+    --cols: 2;
+    --gap: calc(var(--spacing) * 3);
+    grid-auto-rows: calc(
+      (100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols) /
+        (var(--aspect-portrait))
+    );
+  }
+  @media (min-width: 48rem) {
+    [data-gallery-grid] {
+      --cols: 4;
+      --gap: calc(var(--spacing) * 4);
+    }
+  }
+</style>
+
+<script>
+  import { gsap, ScrollTrigger } from '../../../lib/motion/gsap';
+
+  for (const gallery of document.querySelectorAll<HTMLElement>(
+    '[data-gallery]',
+  )) {
+    // Photos come up softly, a row at a time, as they scroll in. Opacity
+    // rather than visibility, so the keyboard still reaches all of them.
+    const items = gallery.querySelectorAll('[data-gallery-item]');
+    gsap.set(items, { opacity: 0, y: 24 });
+    ScrollTrigger.batch(items, {
+      // Just before they come in, and quickly, so a fast flick meets photos.
+      start: 'top 105%',
+      once: true,
+      onEnter: (row) =>
+        gsap.to(row, {
+          opacity: 1,
+          y: 0,
+          duration: 0.4,
+          ease: 'power1.out',
+          stagger: 0.06,
+        }),
+    });
+
+    const bar = gallery.querySelector<HTMLElement>('[data-gallery-nav] ul');
+    const links = [
+      ...gallery.querySelectorAll<HTMLAnchorElement>('[data-gallery-nav] a'),
+    ];
+    if (!bar) continue;
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const behavior = (): ScrollBehavior =>
+      still.matches ? 'instant' : 'smooth';
+
+    // The style whose chapter is under the bar is marked, and kept in view.
+    const mark = (link: HTMLAnchorElement) => {
+      for (const l of links) l.removeAttribute('aria-current');
+      link.setAttribute('aria-current', 'true');
+      const l = link.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      const left =
+        bar.scrollLeft + l.left + l.width / 2 - (b.left + b.width / 2);
+      // Kept within the bar's range, which iOS Safari does not do for us: it
+      // would rest past the end. In Hebrew the range runs down from 0.
+      const range = bar.scrollWidth - bar.clientWidth;
+      const rtl = getComputedStyle(bar).direction === 'rtl';
+      bar.scrollTo({
+        left: rtl
+          ? Math.min(0, Math.max(-range, left))
+          : Math.max(0, Math.min(range, left)),
+        behavior: behavior(),
+      });
+    };
+    for (const link of links) {
+      const chapter = gallery.querySelector<HTMLElement>(link.hash);
+      if (!chapter) continue;
+      ScrollTrigger.create({
+        trigger: chapter,
+        start: 'top 30%',
+        end: 'bottom 30%',
+        onToggle: ({ isActive }) => isActive && mark(link),
+      });
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        chapter.scrollIntoView({ behavior: behavior() });
+      });
+    }
+  }
+</script>

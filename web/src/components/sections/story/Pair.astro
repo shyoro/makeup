@@ -1,9 +1,10 @@
 ---
-// Two photos, one under the other, each the full width of the screen in a
-// frame with soft corners, sliding in from either side as she scrolls: the
-// first from where reading starts (the right, in Hebrew), the second from the
-// other side, each centred by the time it is mid-screen. Tall on phones, wide
-// from tablets. Transform only.
+// Two photos in frames with soft corners, sliding in from either side as she
+// scrolls: the first from where reading starts (the right, in Hebrew), the
+// second from the other side, each in place by the time it is mid-screen. One
+// under the other and the full width on phones; side by side from tablets, so
+// portraits are neither cropped to a strip nor enlarged past their size.
+// Transform only.
 import type { MediaImage } from '../../../lib/sanity/types';
 import Media from '../../media/Media.astro';
 
@@ -16,17 +17,14 @@ const { items } = Astro.props;
 
 <div
   data-pair
-  class="relative z-10 flex flex-col gap-6 overflow-x-clip px-3 py-section md:gap-12 md:px-6"
+  class="relative z-10 grid gap-3 overflow-x-clip px-6 py-section md:grid-cols-2 md:gap-4 md:px-16"
 >
   {items.map((item) => (
     <div data-slide>
-      {/* fill: the browser crops around the focal point, so the frame can
-          change shape from tablets. */}
       <Media
         media={item}
-        fit="fill"
-        sizes="100vw"
-        class="w-full rounded-card will-change-transform md:aspect-hero"
+        sizes="(min-width: 768px) 50vw, 100vw"
+        class="w-full rounded-card will-change-transform"
       />
     </div>
   ))}

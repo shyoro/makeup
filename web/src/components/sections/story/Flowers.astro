@@ -1,7 +1,7 @@
 ---
 // Her ink drawing, turned a quarter or half turn, growing along the spray from
 // one corner of its text section as it scrolls into view (or, at the end of
-// the story where scroll runs out, drawing itself like the opening), bleeding
+// the story where scroll runs out, drawing itself), bleeding
 // off the side of the screen and clear of the words. Drawn in ink by InkFilter.astro over the CDN's
 // black-and-white version. Decorative only.
 import type { MediaImage, SanityImageRef } from '../../../lib/sanity/types';
@@ -36,6 +36,7 @@ const media: MediaImage = {
 >
   <div
     data-flowers
+    data-turn={turn}
     data-draw-in={drawIn || undefined}
     class:list={[
       // Clips the sweep window to the spray, so nothing of it (its feathered
@@ -70,6 +71,35 @@ const media: MediaImage = {
   [data-flowers] :global([data-media]) {
     filter: url(#flowers-ink);
   }
+  /* On phones the words take the middle of the section, so the spray is held
+     to the height left beside them: less on a short screen, such as one with
+     its browser's bars showing. A quarter turn stands as high as it is wide,
+     a half turn two thirds as high. */
+  @media (max-width: 47.99rem) {
+    [data-turn='90'] {
+      max-width: 36svh;
+    }
+    [data-turn='180'] {
+      max-width: 48svh;
+    }
+  }
+  @media (max-width: 47.99rem) and (max-height: 45rem) {
+    [data-flowers] {
+      margin-block: calc(var(--spacing) * 2);
+    }
+    [data-turn='90'] {
+      max-width: 27svh;
+    }
+    [data-turn='180'] {
+      max-width: 38svh;
+    }
+  }
+  /* A phone on its side has no room for both. */
+  @media (max-height: 30rem) {
+    [data-flowers] {
+      display: none;
+    }
+  }
 </style>
 
 <script>
@@ -84,7 +114,7 @@ const media: MediaImage = {
     // A feathered edge, which only reads over the plain surface: so it grows
     // only once any photo before it has gone, and is done before the words
     // hand over to a photo after it (TextPanel.astro).
-    const sweep = createSweep(box, win, { edge: 'feather' });
+    const sweep = createSweep(box, win);
     const state = { p: 0 };
     const render = () => sweep.render(state.p);
     sweep.layout();
@@ -93,13 +123,14 @@ const media: MediaImage = {
       sweep.layout();
       render();
     });
-    // How long a self-drawing spray takes, in seconds; as the opening's.
+    // How long a self-drawing spray takes, in seconds.
     const DRAW_IN = 1.8;
     if (box.hasAttribute('data-draw-in')) {
       ScrollTrigger.create({
         trigger: panel,
-        // Once the photo before it has all but gone.
-        start: 'top 5%',
+        // Once a photo before it has all but gone; otherwise as it comes in,
+        // so there is no blank stretch before it.
+        start: pictureBeside(panel, 'before') ? 'top 5%' : 'top 80%',
         once: true,
         onEnter: () => {
           gsap.to(state, {

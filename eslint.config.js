@@ -7,7 +7,14 @@ export default [
   ...ts.configs.recommended,
   ...astro.configs.recommended,
   {
-    ignores: ['dist/', '.astro/', 'node_modules/', 'web/dist/', '**/.astro/**'],
+    ignores: [
+      'dist/',
+      '.astro/',
+      'node_modules/',
+      'web/dist/',
+      '**/.astro/**',
+      '.wrangler/',
+    ],
   },
   {
     files: ['web/src/**/*.{ts,astro}'],

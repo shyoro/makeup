@@ -5,7 +5,7 @@
  * allowlist all derive from SITE_URL. Hardcode an origin anywhere else and the
  * Phase 7 domain cutover becomes a hunt instead of a one-line edit.
  */
-export const SITE_URL = 'https://makeup.workers.dev';
+export const SITE_URL = 'https://makeup.shiri-makeup.workers.dev';
 
 /**
  * True while the site is on the temporary workers.dev origin. Google must not

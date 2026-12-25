@@ -1,15 +1,18 @@
 ---
 // Portfolio as a scroll story: full-screen photo scenes and text sections
 // take turns, so the page moves between pictures and words as she scrolls,
-// with photo pairs in between and a closing action at the end. Block order
-// comes from data; how each text section is laid out is decided here.
+// with photo pairs in between, then her gallery, how it goes,
+// what brides say and a closing action at the end. Block order comes from data; how each text section is laid out is decided here.
 import { displayPhone, telHref } from '../../lib/phone';
 import { keepShortWords } from '../../lib/text';
 import type { PortfolioSection, StoryBlock } from '../../lib/sanity/types';
 import ChatTile from './story/ChatTile.astro';
+import Gallery from './story/Gallery.astro';
 import InkFilter from './story/InkFilter.astro';
 import Pair from './story/Pair.astro';
+import Reviews from './story/Reviews.astro';
 import Scene from './story/Scene.astro';
+import Steps from './story/Steps.astro';
 import TextPanel from './story/TextPanel.astro';
 import WhatsAppGlyph from './story/WhatsAppGlyph.astro';
 
@@ -27,9 +30,8 @@ const alternate = <T,>(pair: readonly [T, T], i: number): T =>
 
 // Text sections, the heading first, take turns: words to one side and then
 // the other (statement lines and the closing are centred), flowers in the
-// opposite corner, turned 90° then 180°. After a photo (or her painting, for
-// the heading) the flowers grow from the bottom, so they never lie over the
-// picture as it leaves; otherwise, and for the closing (whose flowers draw
+// opposite corner, turned 90° then 180°. After a photo the
+// flowers grow from the bottom, so they never lie over the picture as it leaves; otherwise, and for the closing (whose flowers draw
 // themselves once the picture has gone), from the top, clear of its actions.
 let texts = 0;
 let sides = 0;
@@ -53,7 +55,8 @@ function textLayout(centred: boolean, afterPicture: boolean, drawsIn = false) {
   };
 }
 
-const heading = textLayout(false, true);
+// It follows the montage closely, so its flowers grow below the words.
+const heading = { ...textLayout(false, true), close: true };
 // Scenes alternate the colour they wash into.
 let scenes = 0;
 const story = section.blocks.map((block: StoryBlock, i) => {
@@ -65,12 +68,16 @@ const story = section.blocks.map((block: StoryBlock, i) => {
         tone: alternate(['blush', 'peach'] as const, scenes++),
       };
     case 'pair':
+    case 'steps':
+    case 'reviews':
       return block;
     case 'text':
       return {
         ...block,
         layout: textLayout(Boolean(block.statement), afterPicture),
       };
+    case 'gallery':
+      return { ...block, layout: textLayout(false, afterPicture) };
     case 'closing':
       return { ...block, layout: textLayout(true, afterPicture, true) };
   }
@@ -87,41 +94,59 @@ const body = 'mt-4 text-lg leading-relaxed text-ink md:text-xl';
 const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
 ---
 
-{/* Rises over the opening's last stretch: see --role-scene-overlap. */}
-<section data-scene="portfolio" class="relative -mt-scene-overlap">
+<section data-scene="portfolio" class="relative">
   <InkFilter />
   <TextPanel flowers={section.flowers} {...heading}>
     <h2 class="font-display text-5xl leading-none text-balance md:text-7xl">
       {keepShortWords(section.title)}
     </h2>
-    {section.intro && <p class:list={[body, wrap(false)]}>{section.intro}</p>}
-    {section.startingPrice && (
-      <p class="mt-4 text-lg text-pretty text-ink md:text-xl">
-        איפור כלה החל מ־<span dir="ltr">{section.startingPrice} ₪</span>
-      </p>
-    )}
+    {section.intro?.map((text) => (
+      <p class:list={[body, wrap(false)]}>{text}</p>
+    ))}
   </TextPanel>
 
   {story.map((block) => {
     if (block._type === 'scene')
       return <Scene media={block.media} tone={block.tone} />;
     if (block._type === 'pair') return <Pair items={block.items} />;
+    if (block._type === 'gallery')
+      return (
+        <>
+          <TextPanel flowers={section.flowers} {...block.layout}>
+            <h2 class="font-display text-5xl leading-tight text-balance md:text-7xl">
+              {keepShortWords(block.title)}
+            </h2>
+            {block.body.map((text) => (
+              <p class:list={[body, wrap(false)]}>{text}</p>
+            ))}
+          </TextPanel>
+          <Gallery styles={block.styles} />
+        </>
+      );
+    if (block._type === 'steps') return <Steps block={block} />;
+    // With none to show yet, no empty heading.
+    if (block._type === 'reviews')
+      return block.items.length > 0 ? (
+        <Reviews title={block.title} items={block.items} />
+      ) : null;
     if (block._type === 'closing')
       return (
         <TextPanel flowers={section.flowers} {...block.layout} drawIn>
-          {/* Below laptops the spray hangs over the words: they sit lower. */}
-          <div data-closing class="pt-16 md:pt-32 lg:pt-0">
-            <h3 class="font-display text-5xl leading-tight text-balance md:text-7xl">
+          {/* On tablets the spray hangs over the words: they sit lower. */}
+          <div data-closing class="md:pt-32 lg:pt-0">
+            <h2 class="font-display text-5xl leading-tight text-balance md:text-7xl">
               {keepShortWords(block.title)}
-            </h3>
-            <p class:list={[body, wrap(true)]}>{block.body}</p>
+            </h2>
+            {block.body.map((text) => (
+              <p class:list={[body, wrap(true)]}>{text}</p>
+            ))}
             <a
               href={block.action.href}
               {...(block.action.kind === 'whatsapp' && {
                 target: '_blank',
                 rel: 'noopener',
               })}
-              class="mt-8 inline-flex min-h-14 w-full max-w-xs items-center justify-center gap-3 rounded-card bg-accent px-6 text-lg text-on-accent transition-opacity hover:opacity-90 md:mt-10 md:w-auto md:min-w-72"
+              class="mt-8 inline-flex min-h-14 w-full max-w-xs items-center justify-center gap-3 rounded-card bg-accent px-6 text-lg text-on-accent transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:mt-10 md:w-auto md:min-w-72"
             >
               {block.action.kind === 'whatsapp' && (
                 <WhatsAppGlyph class="size-6 shrink-0" />
@@ -137,7 +162,7 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
                 <a
                   data-phone
                   href={telHref(block.phone)}
-                  class="inline-block py-2 font-display text-4xl tracking-wide tabular-nums underline decoration-ink-muted decoration-1 underline-offset-8 md:text-5xl"
+                  class="inline-block rounded-card py-2 font-display text-4xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink tracking-wide tabular-nums underline decoration-ink-muted decoration-1 underline-offset-8 md:text-5xl"
                 >
                   <bdi dir="ltr">{displayPhone(block.phone)}</bdi>
                 </a>
@@ -148,7 +173,7 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
       );
     return (
       <TextPanel flowers={section.flowers} {...block.layout}>
-        <h3
+        <h2
           class:list={[
             'font-display text-balance',
             block.statement
@@ -157,8 +182,10 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
           ]}
         >
           {keepShortWords(block.title)}
-        </h3>
-        <p class:list={[body, wrap(Boolean(block.statement))]}>{block.body}</p>
+        </h2>
+        {block.body.map((text) => (
+          <p class:list={[body, wrap(Boolean(block.statement))]}>{text}</p>
+        ))}
       </TextPanel>
     );
   })}

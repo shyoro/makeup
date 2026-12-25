@@ -12,17 +12,33 @@ interface Props {
   align: 'start' | 'end' | 'center';
   /** Which corner the flowers grow from, clear of the words. */
   place: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end';
-  /** The flowers draw themselves once in view, instead of with scroll. */
+  /** The story's last section: its flowers draw themselves once in view,
+   *  instead of with scroll. */
   drawIn?: boolean;
+  /** The words start near the top, close to the section above, rather than in
+   *  the middle of the screen. */
+  close?: boolean;
 }
 
-const { flowers, turn, align, place, drawIn = false } = Astro.props;
+const {
+  flowers,
+  turn,
+  align,
+  place,
+  drawIn = false,
+  close = false,
+} = Astro.props;
 ---
 
 <div
   data-panel
+  data-close={close || undefined}
+  data-room={flowers && place.split('-')[0]}
   class:list={[
-    'relative z-10 flex min-h-svh items-center overflow-hidden px-6 py-section md:px-16',
+    'relative z-10 flex overflow-hidden px-6 py-section md:px-16',
+    // The last section fills the screen even once a phone's toolbar has gone.
+    drawIn ? 'min-h-lvh' : 'min-h-svh',
+    close ? 'items-start' : 'items-center',
     align === 'end' && 'md:justify-end',
     align === 'center' && 'justify-center text-center',
   ]}
@@ -30,10 +46,52 @@ const { flowers, turn, align, place, drawIn = false } = Astro.props;
   {flowers && (
     <Flowers image={flowers} turn={turn} place={place} drawIn={drawIn} />
   )}
-  <div data-panel-text class="relative max-w-prose">
-    <slot />
+  {/* The outer box is for leaving, the inner for coming in: two scroll-driven
+      fades on one element would fight after a jump. */}
+  <div class="relative max-w-prose">
+    <div data-panel-text>
+      <slot />
+    </div>
   </div>
 </div>
+
+<style>
+  /* On phones the flowers grow above or below the words. The words sit in the
+     middle of the screen while there is room, and otherwise move over just
+     enough to leave the flowers theirs: the larger spray's height and margin
+     in Flowers.astro, less this section's own padding. */
+  @media (max-width: 47.99rem) and (min-height: 30.01rem) {
+    [data-room] {
+      --room: calc(32svh + var(--spacing) * 12 - var(--role-space-section));
+      flex-direction: column;
+      align-items: stretch;
+    }
+    [data-room]::before,
+    [data-room]::after {
+      content: '';
+      flex: 1 1 0;
+    }
+    [data-close]::before {
+      flex: none;
+    }
+    [data-room='top']::before,
+    [data-room='bottom']::after {
+      min-height: var(--room);
+    }
+  }
+  @media (max-width: 47.99rem) and (min-height: 30.01rem) and (max-height: 45rem) {
+    [data-room] {
+      --room: calc(26svh + var(--spacing) * 4 - var(--role-space-section));
+    }
+  }
+  /* From tablets, close to the section above, yet low enough that the words are
+     still on screen as the photo after them fades in. */
+  @media (min-width: 48rem) {
+    [data-close] {
+      padding-top: 16svh;
+    }
+  }
+</style>
 
 <script>
   import { gsap } from '../../../lib/motion/gsap';
@@ -42,11 +100,13 @@ const { flowers, turn, align, place, drawIn = false } = Astro.props;
   for (const panel of document.querySelectorAll<HTMLElement>('[data-panel]')) {
     const text = panel.querySelector('[data-panel-text]');
     // Starting state is set here, never in markup, so no-JS shows the text.
+    // Opacity, not visibility: the keyboard and screen readers still reach the
+    // words, and focus scrolls them into view.
     gsap.fromTo(
       text,
-      { autoAlpha: 0, y: 40 },
+      { opacity: 0, y: 40 },
       {
-        autoAlpha: 1,
+        opacity: 1,
         y: 0,
         ease: 'power1.out',
         scrollTrigger: {
@@ -63,17 +123,17 @@ const { flowers, turn, align, place, drawIn = false } = Astro.props;
     if (pictureBeside(panel, 'after'))
       gsap.fromTo(
         panel.children,
-        { autoAlpha: 1, y: 0 },
+        { opacity: 1, y: 0 },
         {
           // Lifting as it goes also keeps it on its own layer while it fades.
-          autoAlpha: 0,
+          opacity: 0,
           y: -40,
           ease: 'none',
           immediateRender: false,
           scrollTrigger: {
             trigger: panel,
             start: 'bottom 95%',
-            end: 'bottom 70%',
+            end: 'bottom 75%',
             scrub: 0.5,
           },
         },
