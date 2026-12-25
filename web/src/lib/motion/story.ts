@@ -2,7 +2,7 @@
 // component's script where the component is first used, so scripts (and the
 // ink filter) can sit between blocks.
 
-const BLOCK = '[data-panel], [data-story-scene], [data-pair]';
+const BLOCK = '[data-panel], [data-story-scene], [data-pair], [data-gallery]';
 
 /**
  * Whether a picture is just before or after the block `el`: a full-screen

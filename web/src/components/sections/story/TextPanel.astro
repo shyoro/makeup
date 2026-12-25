@@ -12,7 +12,8 @@ interface Props {
   align: 'start' | 'end' | 'center';
   /** Which corner the flowers grow from, clear of the words. */
   place: 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end';
-  /** The flowers draw themselves once in view, instead of with scroll. */
+  /** The story's last section: its flowers draw themselves once in view,
+   *  instead of with scroll. */
   drawIn?: boolean;
 }
 
@@ -22,7 +23,9 @@ const { flowers, turn, align, place, drawIn = false } = Astro.props;
 <div
   data-panel
   class:list={[
-    'relative z-10 flex min-h-svh items-center overflow-hidden px-6 py-section md:px-16',
+    'relative z-10 flex items-center overflow-hidden px-6 py-section md:px-16',
+    // The last section fills the screen even once a phone's toolbar has gone.
+    drawIn ? 'min-h-lvh' : 'min-h-svh',
     align === 'end' && 'md:justify-end',
     align === 'center' && 'justify-center text-center',
   ]}
@@ -42,11 +45,13 @@ const { flowers, turn, align, place, drawIn = false } = Astro.props;
   for (const panel of document.querySelectorAll<HTMLElement>('[data-panel]')) {
     const text = panel.querySelector('[data-panel-text]');
     // Starting state is set here, never in markup, so no-JS shows the text.
+    // Opacity, not visibility: the keyboard and screen readers still reach the
+    // words, and focus scrolls them into view.
     gsap.fromTo(
       text,
-      { autoAlpha: 0, y: 40 },
+      { opacity: 0, y: 40 },
       {
-        autoAlpha: 1,
+        opacity: 1,
         y: 0,
         ease: 'power1.out',
         scrollTrigger: {
@@ -63,10 +68,10 @@ const { flowers, turn, align, place, drawIn = false } = Astro.props;
     if (pictureBeside(panel, 'after'))
       gsap.fromTo(
         panel.children,
-        { autoAlpha: 1, y: 0 },
+        { opacity: 1, y: 0 },
         {
           // Lifting as it goes also keeps it on its own layer while it fades.
-          autoAlpha: 0,
+          opacity: 0,
           y: -40,
           ease: 'none',
           immediateRender: false,

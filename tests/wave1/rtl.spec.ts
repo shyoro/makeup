@@ -106,8 +106,6 @@ test('every shekel sign shares a dir="ltr" wrapper with its digits', async ({
   );
   expect(orphaned).toEqual([]);
 
-  // Non-vacuity, asserted LAST on purpose: a page with no shekel sign would
-  // satisfy the check above without exercising it, but putting this first
-  // meant a real regression aborted here and reported the wrong problem.
-  expect(signs.length).toBeGreaterThan(0);
+  // The page shows no price today (Shiri's request), so this holds without
+  // being exercised; it is here for the next one.
 });

@@ -1,12 +1,13 @@
 ---
 // Portfolio as a scroll story: full-screen photo scenes and text sections
 // take turns, so the page moves between pictures and words as she scrolls,
-// with photo pairs in between and a closing action at the end. Block order
+// with photo pairs in between, then her gallery and a closing action at the end. Block order
 // comes from data; how each text section is laid out is decided here.
 import { displayPhone, telHref } from '../../lib/phone';
 import { keepShortWords } from '../../lib/text';
 import type { PortfolioSection, StoryBlock } from '../../lib/sanity/types';
 import ChatTile from './story/ChatTile.astro';
+import Gallery from './story/Gallery.astro';
 import InkFilter from './story/InkFilter.astro';
 import Pair from './story/Pair.astro';
 import Scene from './story/Scene.astro';
@@ -71,6 +72,8 @@ const story = section.blocks.map((block: StoryBlock, i) => {
         ...block,
         layout: textLayout(Boolean(block.statement), afterPicture),
       };
+    case 'gallery':
+      return { ...block, layout: textLayout(false, afterPicture) };
     case 'closing':
       return { ...block, layout: textLayout(true, afterPicture, true) };
   }
@@ -95,17 +98,24 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
       {keepShortWords(section.title)}
     </h2>
     {section.intro && <p class:list={[body, wrap(false)]}>{section.intro}</p>}
-    {section.startingPrice && (
-      <p class="mt-4 text-lg text-pretty text-ink md:text-xl">
-        איפור כלה החל מ־<span dir="ltr">{section.startingPrice} ₪</span>
-      </p>
-    )}
   </TextPanel>
 
   {story.map((block) => {
     if (block._type === 'scene')
       return <Scene media={block.media} tone={block.tone} />;
     if (block._type === 'pair') return <Pair items={block.items} />;
+    if (block._type === 'gallery')
+      return (
+        <>
+          <TextPanel flowers={section.flowers} {...block.layout}>
+            <h2 class="font-display text-5xl leading-tight text-balance md:text-7xl">
+              {keepShortWords(block.title)}
+            </h2>
+            <p class:list={[body, wrap(false)]}>{block.body}</p>
+          </TextPanel>
+          <Gallery styles={block.styles} />
+        </>
+      );
     if (block._type === 'closing')
       return (
         <TextPanel flowers={section.flowers} {...block.layout} drawIn>
@@ -121,7 +131,7 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
                 target: '_blank',
                 rel: 'noopener',
               })}
-              class="mt-8 inline-flex min-h-14 w-full max-w-xs items-center justify-center gap-3 rounded-card bg-accent px-6 text-lg text-on-accent transition-opacity hover:opacity-90 md:mt-10 md:w-auto md:min-w-72"
+              class="mt-8 inline-flex min-h-14 w-full max-w-xs items-center justify-center gap-3 rounded-card bg-accent px-6 text-lg text-on-accent transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink md:mt-10 md:w-auto md:min-w-72"
             >
               {block.action.kind === 'whatsapp' && (
                 <WhatsAppGlyph class="size-6 shrink-0" />
@@ -137,7 +147,7 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
                 <a
                   data-phone
                   href={telHref(block.phone)}
-                  class="inline-block py-2 font-display text-4xl tracking-wide tabular-nums underline decoration-ink-muted decoration-1 underline-offset-8 md:text-5xl"
+                  class="inline-block rounded-card py-2 font-display text-4xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink tracking-wide tabular-nums underline decoration-ink-muted decoration-1 underline-offset-8 md:text-5xl"
                 >
                   <bdi dir="ltr">{displayPhone(block.phone)}</bdi>
                 </a>

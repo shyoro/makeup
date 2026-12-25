@@ -1,7 +1,9 @@
 // Mock content, replaced later by a typed GROQ query returning the same Page
 // shape. Images are real Sanity assets uploaded by scripts/seed-media.mjs.
 import { telHref } from '../phone';
-import type { Action, MediaImage, Page, PaintedArt } from './types';
+import { mockGallery } from './mock-gallery';
+import { photo } from './mock-photo';
+import type { Action, Page, PaintedArt } from './types';
 
 // Her number and WhatsApp link never enter the repo (parent spec §3.1): they
 // come from .env for now, from Sanity's siteSettings later. The closing's
@@ -22,21 +24,6 @@ const contact: Action = whatsapp
       label: 'לבדיקת תאריך פנוי',
       href: phone ? telHref(phone) : '#booking',
     };
-
-/** `focus` is the photo's focal point as fractions of its width and height,
- *  as Sanity's hotspot will give it. */
-function photo(ref: string, alt: string, [x, y]: [number, number]): MediaImage {
-  return {
-    kind: 'image',
-    alt,
-    aspectRatio: 'portrait',
-    image: {
-      _type: 'image',
-      asset: { _ref: ref },
-      hotspot: { x, y, width: 0.3, height: 0.3 },
-    },
-  };
-}
 
 // Her painting (the main spray), as two aligned transparent layers. The IDs
 // are Sanity's content hashes of the prepared files; they resolve once the
@@ -72,16 +59,15 @@ export const mockPage: Page = {
       title: 'רגעים של יופי',
       intro:
         'כל כלה מקבלת מראה שנבנה רק בשבילה, מהפגישה הראשונה ועד הבוקר של החתונה.',
-      startingPrice: 450,
       flowers: art.line,
       blocks: [
         {
           _type: 'scene',
           _key: 'bride',
           media: photo(
-            'image-984f00b691b9701d451a1bd0b9e7640f780e0147-2000x3000-jpg',
-            'כלה בזמן איפור לפני החופה',
-            [0.6, 0.33],
+            'image-d19f80c6bbefa6d99facc9034b5fefc7c8427092-1075x1280-jpg',
+            'כלה בחלוק סאטן עונדת עגיל לפני החופה',
+            [0.46, 0.05],
           ),
         },
         {
@@ -95,14 +81,14 @@ export const mockPage: Page = {
           _key: 'details',
           items: [
             photo(
-              'image-17967403371056302fd038c06aeff8e7fb3664d6-2000x3000-jpg',
-              'כלה מורחת סומק עדין מול המראה',
-              [0.52, 0.42],
+              'image-f4e09c99bd3332242a87b7eacb46b6bf8e46f2fe-720x1280-jpg',
+              'כלה צוחקת בזמן האיפור בחצר',
+              [0.47, 0.27],
             ),
             photo(
-              'image-3d9d808764e5bae180e7db18aa858acdc9662aa9-2000x3000-jpg',
-              'כלה מחייכת בזמן הדבקת ריסים',
-              [0.43, 0.45],
+              'image-c6f2051e5b92b3b72365b892f7ea985c49469c17-769x960-jpg',
+              'תקריב של כלה בזמן איפור השפתיים',
+              [0.45, 0.42],
             ),
           ],
         },
@@ -115,13 +101,14 @@ export const mockPage: Page = {
         },
         {
           _type: 'scene',
-          _key: 'veil',
+          _key: 'portrait',
           media: photo(
-            'image-14985b0ec5fd6bb87988a852668d8d3bc0787e37-2000x2764-jpg',
-            'פרופיל של כלה מבעד להינומה',
-            [0.45, 0.45],
+            'image-1b5ca4c517c9211915b0acd8990608149caa9d49-960x1280-jpg',
+            'כלה מחייכת בשמש עם קשת פרחים בשיער',
+            [0.6, 0],
           ),
         },
+        mockGallery,
         {
           _type: 'closing',
           _key: 'closing',

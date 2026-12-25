@@ -43,7 +43,10 @@ test('the whole ink drawing appears on its own at first view', async ({
 }) => {
   await page.goto('/');
   await page.waitForLoadState('load');
-  await page.waitForTimeout(2600);
+  // It waits for the drawing to load, then takes 3.2s: allow for a busy CPU.
+  await expect
+    .poll(() => layersAt(page, LEAD), { timeout: 20_000 })
+    .toContain('line');
   for (const point of [REAR, LEAD]) {
     expect(await layersAt(page, point)).toContain('line');
     expect(await layersAt(page, point)).not.toContain('color');
@@ -60,9 +63,28 @@ test('the drawing draws in with a soft edge that comes off once drawn', async ({
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   expect(await mask()).toContain('linear-gradient');
   // A moving mask re-rasterises every frame: none is left for scrolling.
-  // It waits for the drawing to load, then takes 1.8s: allow for a busy CPU.
+  // It waits for the drawing to load, then takes 3.2s: allow for a busy CPU.
   await page.waitForLoadState('load');
-  await expect.poll(mask, { timeout: 8000 }).toBe('none');
+  await expect.poll(mask, { timeout: 20_000 }).toBe('none');
+});
+
+// Shiri asked for softer flowers: nothing in the opening at full strength.
+test('the opening flowers stay soft, in ink and in colour', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const layers = await page
+    .locator('[data-scene="hero"] [data-wipe]')
+    .evaluateAll((els) =>
+      els.map((el) => ({
+        opacity: Number(getComputedStyle(el).opacity),
+        filter: getComputedStyle(el.querySelector('[data-media]')!).filter,
+      })),
+    );
+  expect(layers).toHaveLength(2);
+  for (const { opacity } of layers) expect(opacity).toBeLessThanOrEqual(0.5);
+  expect(layers[0]!.filter).toContain('flowers-ink');
+  expect(layers[1]!.filter).toMatch(/saturate\(0\.\d+\)/);
 });
 
 test('the scroll cue fades out with the name', async ({ page }) => {

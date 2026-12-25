@@ -20,34 +20,42 @@ const layer = (image: MediaImage['image']): MediaImage => ({
   image,
 });
 const layers = [
-  { name: 'line', media: layer(section.art.line) },
-  { name: 'color', media: layer(section.art.color) },
+  // Soft on purpose (Shiri's request): the drawing in light plum rather
+  // than black, and the colour as a faded wash, never at full strength.
+  { name: 'line', media: layer(section.art.line), tone: 'opacity-45' },
+  { name: 'color', media: layer(section.art.color), tone: 'opacity-30' },
 ] as const;
 ---
 
 <section data-scene="hero" class="relative h-scene">
-  <div class="sticky top-0 h-svh overflow-hidden bg-surface">
+  {/* On phones the stage stops just short of the bottom edge: a sticky or fixed
+      layer touching it makes iOS Safari paint a flat strip along that edge,
+      which can stay on over the sections that follow. */}
+  <div class="sticky top-0 h-[calc(100svh-var(--spacing)*4)] overflow-hidden bg-surface md:h-svh">
     <div data-powder aria-hidden="true">
-      <div class="absolute -start-24 bottom-1/4 size-96 bg-radial from-powder-peach to-transparent to-70% opacity-60 will-change-transform"></div>
-      <div class="absolute -end-20 bottom-0 size-80 bg-radial from-powder-lilac to-transparent to-70% opacity-25 will-change-transform"></div>
-      <div class="absolute start-1/4 top-1/4 size-72 bg-radial from-blush to-transparent to-70% opacity-40 will-change-transform"></div>
+      <div class="absolute -start-24 bottom-1/4 size-96 bg-radial from-powder-peach to-transparent to-70% opacity-60 will-change-transform md:size-192 md:opacity-35"></div>
+      <div class="absolute -end-20 bottom-0 size-80 bg-radial from-powder-lilac to-transparent to-70% opacity-25 will-change-transform md:size-160 md:opacity-20"></div>
+      <div class="absolute start-1/4 top-1/4 size-72 bg-radial from-blush to-transparent to-70% opacity-40 will-change-transform md:size-144 md:opacity-25"></div>
     </div>
 
-    <div class="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center md:justify-end md:pe-16">
+    <div class="absolute inset-x-0 top-44 flex justify-center md:top-1/2 md:-translate-y-1/2 md:justify-end md:pe-16">
       <div
         data-art
-        class="relative aspect-editorial w-7/4 shrink-0 will-change-transform md:w-3/4 lg:w-4/5"
+        class="relative aspect-editorial w-7/4 shrink-0 will-change-transform md:w-full lg:w-4/5"
         aria-hidden="true"
       >
-        {layers.map(({ name, media }) => (
-          <div data-wipe={name} class="absolute inset-0 overflow-hidden">
+        {layers.map(({ name, media, tone }) => (
+          <div
+            data-wipe={name}
+            class:list={['absolute inset-0 overflow-hidden', tone]}
+          >
             <div class="absolute inset-0">
               <Media
                 media={media}
                 fit="contain"
                 loading="eager"
                 widths={[800, 1200, 1600, 2000]}
-                sizes="(min-width: 1280px) 80vw, (min-width: 768px) 75vw, 175vw"
+                sizes="(min-width: 1280px) 80vw, (min-width: 768px) 100vw, 175vw"
                 class="size-full"
               />
             </div>
@@ -69,19 +77,40 @@ const layers = [
     </div>
 
     {section.scrollCue && (
-      <p data-cue class="absolute bottom-6 end-6 text-sm text-ink-muted">
+      <p
+        data-cue
+        class="absolute bottom-2 end-6 text-sm md:bottom-6 text-ink-muted md:end-16"
+      >
         {section.scrollCue} ↓
       </p>
     )}
   </div>
 </section>
 
+<style>
+  /* On Media's own box, not the moving layer, so each filter is drawn once
+     into its layer rather than on every frame. The ink is InkFilter.astro's,
+     the same plum as the story's flowers. */
+  [data-wipe='line'] :global([data-media]) {
+    filter: url(#flowers-ink);
+  }
+  [data-wipe='color'] :global([data-media]) {
+    filter: saturate(0.6);
+  }
+  /* A phone on its side: the painting stays beside the name, not under it. */
+  @media (max-height: 30rem) {
+    [data-art] {
+      width: 100svh;
+    }
+  }
+</style>
+
 <script>
   import { gsap, ScrollTrigger } from '../../lib/motion/gsap';
   import { createSweep } from '../../lib/motion/sweep';
 
   // How long the ink drawing takes to draw itself at first view, in seconds.
-  const DRAW_IN = 1.8;
+  const DRAW_IN = 3.2;
 
   function whenLoaded(img: HTMLImageElement | null, timeout: number) {
     return new Promise<void>((resolve) => {
@@ -144,7 +173,7 @@ const layers = [
       gsap.to(state, {
         line: 1,
         duration: DRAW_IN,
-        ease: 'power1.inOut',
+        ease: 'sine.inOut',
         onUpdate: render,
       });
     });

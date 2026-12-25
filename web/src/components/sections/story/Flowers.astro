@@ -36,6 +36,7 @@ const media: MediaImage = {
 >
   <div
     data-flowers
+    data-turn={turn}
     data-draw-in={drawIn || undefined}
     class:list={[
       // Clips the sweep window to the spray, so nothing of it (its feathered
@@ -69,6 +70,35 @@ const media: MediaImage = {
      into that layer rather than on every frame of the sweep. */
   [data-flowers] :global([data-media]) {
     filter: url(#flowers-ink);
+  }
+  /* On phones the words take the middle of the section, so the spray is held
+     to the height left beside them: less on a short screen, such as one with
+     its browser's bars showing. A quarter turn stands as high as it is wide,
+     a half turn two thirds as high. */
+  @media (max-width: 47.99rem) {
+    [data-turn='90'] {
+      max-width: 36svh;
+    }
+    [data-turn='180'] {
+      max-width: 48svh;
+    }
+  }
+  @media (max-width: 47.99rem) and (max-height: 45rem) {
+    [data-flowers] {
+      margin-block: calc(var(--spacing) * 2);
+    }
+    [data-turn='90'] {
+      max-width: 27svh;
+    }
+    [data-turn='180'] {
+      max-width: 38svh;
+    }
+  }
+  /* A phone on its side has no room for both. */
+  @media (max-height: 30rem) {
+    [data-flowers] {
+      display: none;
+    }
   }
 </style>
 

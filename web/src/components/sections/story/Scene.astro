@@ -17,9 +17,10 @@ const { media, tone } = Astro.props;
 ---
 
 <div data-story-scene class="relative h-scene-hold">
-  <div data-layer class="sticky top-0 h-svh overflow-hidden">
+  <div data-layer class="sticky top-0 h-dvh overflow-hidden">
     <div data-fade class="absolute inset-0">
-      <div data-zoom class="absolute inset-0">
+      {/* lvh, so the photo does not change size as a phone's toolbar hides. */}
+      <div data-zoom class="absolute inset-x-0 top-0 h-lvh origin-top">
         <Media
           media={media}
           fit="fill"
@@ -37,12 +38,24 @@ const { media, tone } = Astro.props;
           tone === 'peach' ? 'from-wash-peach' : 'from-wash-blush',
         ]}
       ></div>
+      {/* On phones the photo begins and ends in the page's own colour. Browsers
+          leave strips above and below a fixed layer (iOS Safari cuts it at its
+          bars and fills the rest with one flat colour), which showed as blank
+          bands with hard edges; this way there is no edge to see. */}
+      <div
+        data-head
+        class="absolute inset-x-0 top-0 h-12 bg-linear-to-b from-surface to-transparent will-change-transform md:hidden"
+      ></div>
+      <div
+        data-foot
+        class="absolute inset-x-0 bottom-0 h-1/5 bg-linear-to-t from-surface to-transparent will-change-transform md:hidden"
+      ></div>
     </div>
   </div>
 </div>
 
 <script>
-  import { gsap } from '../../../lib/motion/gsap';
+  import { gsap, ScrollTrigger } from '../../../lib/motion/gsap';
 
   for (const scene of document.querySelectorAll<HTMLElement>(
     '[data-story-scene]',
@@ -54,8 +67,12 @@ const { media, tone } = Astro.props;
     if (!layer || !zoom) continue;
 
     // Pin the photo to the screen; the track below it sets the timing.
+    // On phones it stops just short of the bottom edge, where it is already the
+    // page's colour: a fixed layer touching that edge makes iOS Safari paint a
+    // flat strip along it, which can stay on over the sections that follow.
     layer.classList.replace('sticky', 'fixed');
-    layer.classList.add('inset-0');
+    layer.classList.replace('h-dvh', 'bottom-4');
+    layer.classList.add('inset-x-0', 'md:bottom-0');
 
     const at = (start: string, end: string) => ({
       trigger: scene,
@@ -85,6 +102,14 @@ const { media, tone } = Astro.props;
       );
     }
 
+    // Off the page entirely before the scene and once it has faded, for the
+    // same strip. GSAP may call this while the two are still being set up.
+    const pass: { reached?: ScrollTrigger; out?: gsap.core.Tween } = {};
+    const present = () => {
+      const shown = pass.reached?.isActive && (pass.out?.progress() ?? 0) < 1;
+      layer.style.display = shown ? '' : 'none';
+    };
+
     // Separate elements for each effect, so no two tweens fight over one
     // property: layer fades in, wash rises, fade takes it out.
     // In as TextPanel fades the words before it out, so the two cross-fade.
@@ -103,7 +128,7 @@ const { media, tone } = Astro.props;
         scrollTrigger: at('bottom bottom', 'bottom 50%'),
       },
     );
-    gsap.fromTo(
+    pass.out = gsap.fromTo(
       fade,
       { autoAlpha: 1 },
       {
@@ -111,7 +136,18 @@ const { media, tone } = Astro.props;
         ease: 'none',
         immediateRender: false,
         scrollTrigger: at('bottom 50%', 'bottom top'),
+        onUpdate: present,
       },
     );
+
+    pass.reached = ScrollTrigger.create({
+      trigger: scene,
+      start: 'top bottom',
+      // A jump well past it (a link to a style) skips the fade.
+      end: 'bottom -100%',
+      onToggle: present,
+      onRefresh: present,
+    });
+    present();
   }
 </script>

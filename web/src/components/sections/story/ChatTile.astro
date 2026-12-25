@@ -17,14 +17,14 @@ const { action } = Astro.props;
 
 <div
   data-chat-tile
-  class="invisible fixed end-4 bottom-4 z-20 opacity-0 md:hidden"
+  class="invisible fixed end-6 bottom-6 z-20 opacity-0 md:hidden"
 >
   <a
     href={action.href}
     target="_blank"
     rel="noopener"
     aria-label={action.label}
-    class="flex size-14 items-center justify-center rounded-card bg-accent text-on-accent ring-1 ring-surface/40"
+    class="flex size-14 items-center justify-center rounded-card bg-accent text-on-accent ring-1 ring-surface/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
   >
     <WhatsAppGlyph class="size-7" />
   </a>

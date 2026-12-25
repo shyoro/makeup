@@ -35,6 +35,13 @@ export interface ImageOptions {
   mono?: boolean;
 }
 
+/** Width ÷ height of the original, which its ID carries (…-853x1280-jpg). */
+export function imageRatio(ref: SanityImageRef): number {
+  const size = /-(\d+)x(\d+)-/.exec(ref.asset._ref);
+  if (!size) throw new Error(`No size in image ID ${ref.asset._ref}`);
+  return Number((Number(size[1]) / Number(size[2])).toFixed(4));
+}
+
 function urlFor(
   ref: SanityImageRef,
   aspect: AspectName,

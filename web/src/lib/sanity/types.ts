@@ -13,6 +13,7 @@ export type AspectName = 'hero' | 'portrait' | 'editorial' | 'avatar';
 export interface MediaImage {
   kind: 'image';
   alt: string;
+  /** Shown with the photo, when it needs a word: before and after, say. */
   caption?: string;
   aspectRatio: AspectName;
   image: SanityImageRef;
@@ -60,6 +61,24 @@ export interface StoryPair {
   items: [MediaImage, MediaImage];
 }
 
+/** One makeup style in the gallery, with its photos in order. */
+export interface GalleryStyle {
+  /** Also names the style's link target on the page, so Latin letters. */
+  _key: string;
+  name: string;
+  description: string;
+  items: MediaImage[];
+}
+
+/** Her photos in a grid, by style; each opens in a full-screen carousel. */
+export interface StoryGallery {
+  _type: 'gallery';
+  _key: string;
+  title: string;
+  body: string;
+  styles: GalleryStyle[];
+}
+
 /** A link to act on; where it points comes from Sanity, never the code. */
 export interface Action {
   label: string;
@@ -79,15 +98,14 @@ export interface StoryClosing {
   phone?: string;
 }
 
-export type StoryBlock = StoryScene | StoryText | StoryPair | StoryClosing;
+export type StoryBlock =
+  StoryScene | StoryText | StoryPair | StoryGallery | StoryClosing;
 
 export interface PortfolioSection {
   _type: 'portfolio';
   _key: string;
   title: string;
   intro?: string;
-  /** Mock only until pricing comes from Sanity botKnowledge (parent spec §3.2). */
-  startingPrice?: number;
   /** Her ink drawing, shown in black and white behind the text sections. */
   flowers?: SanityImageRef;
   /** In reading order; she can reorder, add and remove them. */

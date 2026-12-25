@@ -129,7 +129,7 @@ test('every screen of the story shows a photo or words', async ({ page }) => {
       const content = most(
         [
           ...document.querySelectorAll(
-            '[data-panel-text], [data-slide] [data-media], [data-scene="hero"] [data-art]',
+            '[data-panel-text], [data-slide] [data-media], [data-gallery-item], [data-gallery-style] h3, [data-scene="hero"] [data-art]',
           ),
         ].filter(inView),
       );
@@ -267,6 +267,45 @@ test('the flowers stay clear of the words', async ({ page }) => {
   );
   expect(overlaps.length).toBeGreaterThan(0);
   for (const o of overlaps) expect(o).toBeLessThan(0.25);
+});
+
+test('on short phones too, the flowers stay off the lines of words', async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width >= 768, 'phones only');
+  for (const size of [
+    { width: 390, height: 664 },
+    { width: 360, height: 640 },
+  ]) {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    const over = await page.locator('[data-panel]').evaluateAll((panels) =>
+      panels.map((panel) => {
+        const f = panel
+          .querySelector('[data-flowers]')!
+          .getBoundingClientRect();
+        const lines = [...panel.querySelectorAll('h2, h3, p')].flatMap((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()];
+        });
+        return Math.round(
+          Math.max(
+            0,
+            ...lines.map((l) =>
+              Math.min(
+                Math.min(l.right, f.right) - Math.max(l.left, f.left),
+                Math.min(l.bottom, f.bottom) - Math.max(l.top, f.top),
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+    // The spray's box has empty corners: a few pixels of it are not ink.
+    for (const o of over)
+      expect(o, `${size.width}×${size.height}`).toBeLessThanOrEqual(16);
+  }
 });
 
 test('no flowers lie over her painting while it shows', async ({ page }) => {
@@ -471,7 +510,7 @@ test('pair photos slide in with scroll, the first from the right and the second 
   }
 });
 
-test('pair photos run the full width, one under the other, in 5px frames', async ({
+test('pair photos fill the width, stacked on phones and side by side from tablets, in 5px frames', async ({
   page,
 }) => {
   await page.goto('/');
@@ -484,8 +523,15 @@ test('pair photos run the full width, one under the other, in 5px frames', async
       }),
     );
   expect(rects).toHaveLength(2);
-  for (const r of rects) expect(r.gutters).toBeLessThanOrEqual(48);
-  expect(rects[1]!.top).toBeGreaterThan(rects[0]!.bottom);
+  if (page.viewportSize()!.width < 768) {
+    for (const r of rects) expect(r.gutters).toBeLessThanOrEqual(48);
+    expect(rects[1]!.top).toBeGreaterThan(rects[0]!.bottom);
+  } else {
+    expect(rects[1]!.top).toBe(rects[0]!.top);
+    // The first is where reading starts: on the right.
+    expect(rects[0]!.left).toBeGreaterThan(rects[1]!.right);
+    expect(rects[1]!.left).toBeLessThanOrEqual(64);
+  }
   const radii = await page
     .locator('[data-pair] [data-media]')
     .evaluateAll((els) =>
@@ -497,14 +543,11 @@ test('pair photos run the full width, one under the other, in 5px frames', async
   for (const r of radii) expect(r).toEqual(['5px', '5px']);
 });
 
-test('pair slots keep their shape before images load: 4:5 on phones, 16:9 wider', async ({
-  page,
-}) => {
+test('pair slots keep their 4:5 shape before images load', async ({ page }) => {
   await page.route('**/cdn.sanity.io/**', () => {
     // never respond: images stay pending
   });
   await page.goto('/', { waitUntil: 'domcontentloaded' });
-  const ratio = page.viewportSize()!.width < 768 ? 4 / 5 : 16 / 9;
   const ratios = await page
     .locator('[data-pair] [data-media]')
     .evaluateAll((els) =>
@@ -514,7 +557,7 @@ test('pair slots keep their shape before images load: 4:5 on phones, 16:9 wider'
       }),
     );
   expect(ratios.length).toBeGreaterThan(0);
-  for (const r of ratios) expect(Math.abs(r - ratio)).toBeLessThan(0.01);
+  for (const r of ratios) expect(Math.abs(r - 4 / 5)).toBeLessThan(0.01);
 });
 
 test('a full-screen photo holds the screen on its own for under a screen of scroll', async ({
@@ -597,7 +640,7 @@ test('headings wrap balanced and body text without a lone last word', async ({
     });
 });
 
-test('the words read in full ink, the price at body size', async ({ page }) => {
+test('the words read in full ink, and no price is shown', async ({ page }) => {
   await page.goto('/');
   const INK = 'rgb(59, 35, 64)';
   const bodies = await page
@@ -605,15 +648,7 @@ test('the words read in full ink, the price at body size', async ({ page }) => {
     .evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
   expect(bodies.length).toBeGreaterThan(0);
   for (const c of bodies) expect(c).toBe(INK);
-  const price = await page
-    .locator('[data-scene="portfolio"] p', { hasText: '₪' })
-    .first()
-    .evaluate((el) => ({
-      size: parseFloat(getComputedStyle(el).fontSize),
-      color: getComputedStyle(el).color,
-    }));
-  expect(price.size).toBeGreaterThanOrEqual(18);
-  expect(price.color).toBe(INK);
+  await expect(page.locator('body')).not.toContainText('₪');
 });
 
 test('the story ends on a clear way to book', async ({ page }) => {
@@ -624,7 +659,7 @@ test('the story ends on a clear way to book', async ({ page }) => {
     .evaluate((section) => {
       const blocks = [
         ...section.querySelectorAll(
-          ':scope > [data-panel], :scope > [data-story-scene], :scope > [data-pair]',
+          ':scope > [data-panel], :scope > [data-story-scene], :scope > [data-pair], :scope > [data-gallery]',
         ),
       ];
       return blocks.at(-1)!.querySelectorAll('[data-closing] > a').length;
@@ -930,6 +965,89 @@ test('the story reads top to bottom with JavaScript disabled', async ({
   expect(photos.length).toBeGreaterThan(0);
   for (const t of photos) expect(t).toBe('none');
   await context.close();
+});
+
+// Phone browsers leave a strip under a fixed layer: iOS Safari cuts it at its
+// toolbar and fills the rest with one flat colour. The photos end in the page's
+// colour there, so no blank band shows under a hard edge.
+test('on phones full-screen photos end in the page colour', async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width >= 768, 'phones only');
+  await page.goto('/');
+  await page.waitForLoadState('load');
+  for (let i = 0; i < 2; i++) {
+    // Held in full, and again as the next words rise over its wash.
+    for (const at of [0.1, -0.25]) {
+      await placeTop(page, '[data-story-scene]', at, i);
+      const { height } = page.viewportSize()!;
+      const shot = (
+        await page.screenshot({
+          clip: { x: 100, y: height - 2, width: 200, height: 2 },
+        })
+      ).toString('base64');
+      const furthest = await page.evaluate(async (shot) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${shot}`;
+        await img.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const g = canvas.getContext('2d')!;
+        g.drawImage(img, 0, 0);
+        const { data } = g.getImageData(0, 0, img.width, img.height);
+        const surface = getComputedStyle(document.body)
+          .backgroundColor.match(/\d+/g)!
+          .map(Number);
+        let most = 0;
+        for (let p = 0; p < data.length; p += 4)
+          for (let c = 0; c < 3; c++)
+            most = Math.max(most, Math.abs(data[p + c]! - surface[c]!));
+        return most;
+      }, shot);
+      expect(furthest, `photo ${i + 1} at ${at}`).toBeLessThanOrEqual(6);
+    }
+  }
+});
+
+// iOS Safari paints a flat strip along the bottom of the screen for any fixed
+// or sticky layer that touches that edge, and can leave it on over the photos
+// that follow. Chromium does not, so this checks the cause.
+test('on phones no fixed or sticky layer touches the bottom edge', async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width >= 768, 'phones only');
+  await page.goto('/');
+  await page.waitForLoadState('load');
+  const touching = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('body *')]
+        .filter((el) => {
+          const s = getComputedStyle(el);
+          if (s.position !== 'fixed' && s.position !== 'sticky') return false;
+          if (!el.checkVisibility()) return false;
+          const r = el.getBoundingClientRect();
+          return r.top < innerHeight && Math.abs(r.bottom - innerHeight) < 8;
+        })
+        .map((el) => el.className),
+    );
+  expect(await touching(), 'opening').toEqual([]);
+  for (const selector of ['[data-story-scene]', '[data-gallery]']) {
+    await placeTop(page, selector, 0);
+    expect(await touching(), selector).toEqual([]);
+  }
+});
+
+test('a photo is off the page before and after its scene', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForLoadState('load');
+  const layer = page.locator('[data-story-scene] [data-layer]').first();
+  const display = () => layer.evaluate((el) => getComputedStyle(el).display);
+  expect(await display()).toBe('none');
+  await placeTop(page, '[data-story-scene]', 0);
+  expect(await display()).toBe('block');
+  await placeTop(page, '[data-pair]', 0);
+  expect(await display()).toBe('none');
 });
 
 test('no horizontal overflow after resize', async ({ page }) => {

@@ -16,7 +16,7 @@ const { title, description } = Astro.props;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {/* Her number is an explicit tel: link; this keeps iOS from turning
-        other figures, such as the price, into phone links. */}
+        other figures into phone links. */}
     <meta name="format-detection" content="telephone=no" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}

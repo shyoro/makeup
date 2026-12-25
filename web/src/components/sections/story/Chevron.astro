@@ -1,0 +1,22 @@
+---
+// Points along the reading direction: 'next' is to the left in Hebrew.
+interface Props {
+  to: 'previous' | 'next';
+  class?: string;
+}
+
+const { to, class: className } = Astro.props;
+---
+
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  class:list={['rtl:-scale-x-100', className]}
+>
+  <path d={to === 'next' ? 'm9 5 7 7-7 7' : 'm15 5-7 7 7 7'}></path>
+</svg>

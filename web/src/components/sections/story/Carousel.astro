@@ -1,0 +1,252 @@
+---
+// The gallery's photos full-screen, one at a time and never cropped. A native
+// <dialog>, so focus stays inside, Escape closes it and focus goes back to the
+// photo that opened it. Opening focuses the dialog itself, not a button, which
+// iOS would ring even after a tap. The photos sit side by side in a scroll-snap row:
+// swiping is the browser's own, and the only drag allowed here: iOS Safari
+// would otherwise scroll the page behind, and zoom on two quick taps; the buttons and arrow keys scroll the same row.
+import { imageRatio } from '../../../lib/sanity/image';
+import type { MediaImage } from '../../../lib/sanity/types';
+import Media from '../../media/Media.astro';
+import Chevron from './Chevron.astro';
+
+interface Props {
+  slides: { media: MediaImage; style: string }[];
+}
+
+const { slides } = Astro.props;
+const control =
+  'flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-card transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-ink aria-disabled:cursor-default aria-disabled:opacity-25';
+---
+
+<dialog
+  data-carousel
+  autofocus
+  tabindex="-1"
+  aria-label="תמונות מהגלריה"
+  class="m-0 h-dvh touch-pan-x touch-pinch-zoom max-h-none w-full max-w-none flex-col bg-surface text-ink opacity-0 outline-none transition-opacity duration-150 open:flex open:opacity-100 starting:open:opacity-0"
+>
+  <div class="flex items-center justify-between gap-4 ps-6 pe-2 pt-3 md:ps-16 md:pe-12">
+    <p class="flex flex-wrap items-baseline gap-x-4">
+      <span
+        data-carousel-style
+        class="font-display text-2xl md:text-3xl"
+      ></span>
+      <span data-carousel-caption class="text-ink-muted md:text-lg"></span>
+    </p>
+    <button
+      type="button"
+      data-carousel-close
+      aria-label="סגירה"
+      class={control}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        aria-hidden="true"
+        class="size-7"
+      >
+        <path d="m6 6 12 12M18 6 6 18"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div
+    data-carousel-track
+    tabindex="-1"
+    class="flex min-h-0 flex-1 touch-pan-x touch-pinch-zoom snap-x snap-mandatory overflow-x-auto overscroll-contain py-3 [scrollbar-width:none]"
+  >
+    {slides.map(({ media, style }) => (
+      <div
+        data-carousel-slide={style}
+        data-caption={media.caption}
+        style={`--ratio: ${imageRatio(media.image)}`}
+        class="size-full shrink-0 snap-center snap-always px-6 md:px-16"
+      >
+        <Media
+          media={media}
+          fit="contain"
+          widths={[480, 800, 1280]}
+          sizes="100vw"
+          class="size-full"
+        />
+      </div>
+    ))}
+  </div>
+
+  <div class="flex items-center justify-center gap-6 pb-4">
+    <button
+      type="button"
+      data-carousel-go="-1"
+      aria-label="התמונה הקודמת"
+      class={control}
+    >
+      <Chevron to="previous" class="size-7" />
+    </button>
+    <p aria-live="polite" class="min-w-20 text-center tabular-nums">
+      <span data-carousel-at></span> מתוך {slides.length}
+    </p>
+    <button
+      type="button"
+      data-carousel-go="1"
+      aria-label="התמונה הבאה"
+      class={control}
+    >
+      <Chevron to="next" class="size-7" />
+    </button>
+  </div>
+</dialog>
+
+<style>
+  /* The photo itself takes the frame's soft corners, so its box has to end
+     where the picture does: as large as fits, whole, in the middle. Its size
+     comes from the photo's shape, not from the file: a srcset may name a width
+     the original does not have, and then auto sizes come out too small. */
+  [data-carousel-slide] {
+    container-type: size;
+  }
+  [data-carousel-slide] :global(img) {
+    margin: auto;
+    width: min(100cqw, 100cqh * var(--ratio));
+    height: auto;
+    aspect-ratio: var(--ratio);
+    border-radius: var(--role-radius-card);
+  }
+</style>
+
+<script>
+  for (const dialog of document.querySelectorAll<HTMLDialogElement>(
+    '[data-carousel]',
+  )) {
+    const gallery = dialog.closest('[data-gallery]');
+    const track = dialog.querySelector<HTMLElement>('[data-carousel-track]');
+    const style = dialog.querySelector<HTMLElement>('[data-carousel-style]');
+    const caption = dialog.querySelector<HTMLElement>(
+      '[data-carousel-caption]',
+    );
+    const at = dialog.querySelector<HTMLElement>('[data-carousel-at]');
+    const slides = [
+      ...dialog.querySelectorAll<HTMLElement>('[data-carousel-slide]'),
+    ];
+    const steps = [
+      ...dialog.querySelectorAll<HTMLElement>('[data-carousel-go]'),
+    ];
+    if (!gallery || !track || !style || !caption || !at) continue;
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+    // The photo shown, or on its way in: quick taps count from it.
+    let current = 0;
+    // Set while a button, key or tap is taking the row to `current`; a finger
+    // or wheel takes over from it.
+    let heading = false;
+    const show = (index: number) => {
+      current = index;
+      const name = slides[index]?.dataset.carouselSlide ?? '';
+      if (style.textContent !== name) style.textContent = name;
+      caption.textContent = slides[index]?.dataset.caption ?? '';
+      at.textContent = String(index + 1);
+      for (const step of steps)
+        step.setAttribute(
+          'aria-disabled',
+          String(!slides[index + Number(step.dataset.carouselGo)]),
+        );
+    };
+    // Measured from the slides, so it holds in either reading direction.
+    const go = (index: number, behavior: ScrollBehavior) => {
+      const slide = slides[index];
+      if (!slide) return;
+      show(index);
+      heading = true;
+      // scrollTo, not scrollBy: a relative scroll stops at the first snap-always
+      // slide on its way, so it could never reach a photo further along.
+      track.scrollTo({
+        left:
+          track.scrollLeft +
+          slide.getBoundingClientRect().left -
+          track.getBoundingClientRect().left,
+        behavior: still.matches ? 'instant' : behavior,
+      });
+    };
+
+    // After a swipe, once the row has come to rest. A pause between scroll
+    // events is not rest: a busy phone pauses mid-way, and quick taps would
+    // then count from the wrong photo. Only older browsers (Safari before
+    // 26.2) have to guess from one.
+    const settle = () => {
+      if (!dialog.open) return;
+      const index = Math.round(Math.abs(track.scrollLeft) / track.clientWidth);
+      // The end of an earlier scroll, arriving after this one set off.
+      if (heading && index !== current) return;
+      heading = false;
+      show(index);
+    };
+    for (const takeOver of ['pointerdown', 'wheel'])
+      track.addEventListener(takeOver, () => (heading = false), {
+        passive: true,
+      });
+    if ('onscrollend' in window) track.addEventListener('scrollend', settle);
+    else {
+      let rest: ReturnType<typeof setTimeout>;
+      track.addEventListener('scroll', () => {
+        clearTimeout(rest);
+        rest = setTimeout(settle, 200);
+      });
+    }
+    // Turning the phone changes the slides' width: stay on the same photo.
+    new ResizeObserver(() => dialog.open && go(current, 'instant')).observe(
+      track,
+    );
+
+    // iOS Safari scrolls the page behind on an upright drag, whatever the page's
+    // overflow and the dialog's touch-action. Sideways drags and pinches pass.
+    let from: Touch | undefined;
+    dialog.addEventListener(
+      'touchstart',
+      (event) => {
+        from = event.touches[0];
+      },
+      { passive: true },
+    );
+    dialog.addEventListener(
+      'touchmove',
+      (event) => {
+        const to = event.touches[0];
+        if (!from || !to || event.touches.length > 1 || !event.cancelable)
+          return;
+        const across = Math.abs(to.clientX - from.clientX);
+        const along = Math.abs(to.clientY - from.clientY);
+        if (along >= across) event.preventDefault();
+      },
+      { passive: false },
+    );
+
+    for (const opener of gallery.querySelectorAll<HTMLElement>('[data-open]'))
+      opener.addEventListener('click', () => {
+        dialog.showModal();
+        document.documentElement.classList.add('overflow-hidden');
+        go(Number(opener.dataset.open), 'instant');
+      });
+    for (const step of steps)
+      step.addEventListener('click', () =>
+        go(current + Number(step.dataset.carouselGo), 'smooth'),
+      );
+    dialog.addEventListener('keydown', (event) => {
+      const rtl = getComputedStyle(track).direction === 'rtl';
+      const by = { ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1 }[
+        event.key
+      ];
+      if (!by) return;
+      event.preventDefault();
+      go(current + by, 'smooth');
+    });
+    dialog
+      .querySelector('[data-carousel-close]')
+      ?.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () =>
+      document.documentElement.classList.remove('overflow-hidden'),
+    );
+  }
+</script>
