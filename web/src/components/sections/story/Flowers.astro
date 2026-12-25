@@ -94,6 +94,21 @@ const media: MediaImage = {
       max-width: 38svh;
     }
   }
+  /* From tablets, inside a section that may be shorter than the screen. */
+  @media (min-width: 48rem) {
+    [data-turn='90'] {
+      max-width: 62svh;
+    }
+    [data-turn='180'] {
+      max-width: 80svh;
+    }
+  }
+  /* On an upright tablet the half turn takes only the width beside the words. */
+  @media (min-width: 48rem) and (max-width: 79.99rem) and (orientation: portrait) {
+    [data-turn='180'] {
+      max-width: 33vw;
+    }
+  }
   /* A phone on its side has no room for both. */
   @media (max-height: 30rem) {
     [data-flowers] {
@@ -111,9 +126,8 @@ const media: MediaImage = {
     const win = box.querySelector<HTMLElement>('[data-wipe]');
     const panel = box.closest<HTMLElement>('[data-panel]');
     if (!win || !panel) continue;
-    // A feathered edge, which only reads over the plain surface: so it grows
-    // only once any photo before it has gone, and is done before the words
-    // hand over to a photo after it (TextPanel.astro).
+    // A feathered edge, which only reads over the plain surface: its section's
+    // own, below the soft edge it has over a photo (TextPanel.astro).
     const sweep = createSweep(box, win);
     const state = { p: 0 };
     const render = () => sweep.render(state.p);
@@ -130,7 +144,7 @@ const media: MediaImage = {
         trigger: panel,
         // Once a photo before it has all but gone; otherwise as it comes in,
         // so there is no blank stretch before it.
-        start: pictureBeside(panel, 'before') ? 'top 5%' : 'top 80%',
+        start: pictureBeside(panel, 'before') ? 'top 5%' : 'top 90%',
         once: true,
         onEnter: () => {
           gsap.to(state, {
@@ -143,15 +157,12 @@ const media: MediaImage = {
       });
       continue;
     }
-    // In terms of its section: a picture before it has gone once the
-    // section fills the screen (its top at 0), and the hand-off to a photo
-    // after it starts as the section's top passes -5%. Between two pictures
-    // it takes the stretch in between, starting once the photo is mostly gone.
-    const afterPicture = pictureBeside(panel, 'before');
+    // It grows as its section comes in, so there is something to see below the
+    // words; before a photo, done by the time the words hand over to it
+    // (TextPanel.astro).
     const beforePicture = pictureBeside(panel, 'after');
-    let start = afterPicture ? 'top top' : 'top 60%';
-    if (afterPicture && beforePicture) start = 'top 15%';
-    const end = beforePicture ? 'top -5%' : 'top -40%';
+    const start = 'top 75%';
+    const end = beforePicture ? 'bottom 90%' : 'top -10%';
     gsap.to(state, {
       p: 1,
       ease: 'none',

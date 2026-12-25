@@ -30,9 +30,9 @@ const alternate = <T,>(pair: readonly [T, T], i: number): T =>
 
 // Text sections, the heading first, take turns: words to one side and then
 // the other (statement lines and the closing are centred), flowers in the
-// opposite corner, turned 90° then 180°. After a photo the
-// flowers grow from the bottom, so they never lie over the picture as it leaves; otherwise, and for the closing (whose flowers draw
-// themselves once the picture has gone), from the top, clear of its actions.
+// opposite corner, turned 90° then 180°. The flowers grow from the bottom, so
+// the words follow the section above closely; the closing's draw themselves
+// from the top, clear of its actions.
 let texts = 0;
 let sides = 0;
 function textLayout(centred: boolean, afterPicture: boolean, drawsIn = false) {
@@ -40,7 +40,7 @@ function textLayout(centred: boolean, afterPicture: boolean, drawsIn = false) {
   const align: Align = centred
     ? 'center'
     : alternate(['start', 'end'] as const, sides++);
-  const block = afterPicture && !drawsIn ? 'bottom' : 'top';
+  const block = drawsIn ? 'top' : 'bottom';
   const inline =
     align === 'center'
       ? alternate(['start', 'end'] as const, t)
@@ -48,6 +48,7 @@ function textLayout(centred: boolean, afterPicture: boolean, drawsIn = false) {
         ? 'end'
         : 'start';
   return {
+    overPhoto: afterPicture,
     align,
     place: `${block}-${inline}` satisfies Place,
     // Centred words leave room only at the sides: the upright quarter turn.
@@ -55,8 +56,7 @@ function textLayout(centred: boolean, afterPicture: boolean, drawsIn = false) {
   };
 }
 
-// It follows the montage closely, so its flowers grow below the words.
-const heading = { ...textLayout(false, true), close: true };
+const heading = textLayout(false, false);
 // Scenes alternate the colour they wash into.
 let scenes = 0;
 const story = section.blocks.map((block: StoryBlock, i) => {
