@@ -72,7 +72,7 @@ test('a scene fades in full-screen as it scrolls in', async ({ page }) => {
   expect(before.position).toBe('fixed');
   expect(before.shown).toBeLessThan(0.05);
 
-  await placeTop(page, '[data-story-scene]', 0);
+  await placeTop(page, '[data-story-scene]', 0.35);
   expect((await sceneState(page)).shown).toBeGreaterThan(0.95);
 });
 
@@ -81,7 +81,7 @@ test('a photo fades in as the words before it dissolve', async ({ page }) => {
   await page.waitForLoadState('load');
   // The first scene follows the portfolio's heading section: midway
   // through the words' hand-over to it.
-  await placeTop(page, '[data-story-scene]', 0.8);
+  await placeTop(page, '[data-story-scene]', 0.76);
   const photo = (await sceneState(page)).shown;
   const words = await page
     .locator('[data-panel-text]')
@@ -140,6 +140,88 @@ test('every screen of the story shows a photo or words', async ({ page }) => {
   );
 });
 
+/** Whether anything of what comes next shows in the lower part of the screen. */
+function moreBelow(page: Page) {
+  return page.evaluate(() => {
+    const words = [
+      ...document.querySelectorAll(
+        'h1, h2, h3, main p, li, blockquote, [data-photo], [data-slide] [data-media], [data-gallery-item], [data-steps] [data-media], [data-closing] a',
+      ),
+    ].some((el) => {
+      if (el.closest('[data-back], [data-gallery-nav], dialog')) return false;
+      const r = el.getBoundingClientRect();
+      return (
+        r.top < innerHeight - 12 &&
+        r.bottom > innerHeight * 0.72 &&
+        r.right > 8 &&
+        r.left < innerWidth - 8 &&
+        window.opacityOf(el) >= 0.4
+      );
+    });
+    // A photo on its way in is itself what comes next; once it is there, the
+    // words after it have to show.
+    const arriving = [...document.querySelectorAll('[data-story-scene]')].some(
+      (scene) => {
+        const o = window.opacityOf(scene.querySelector('[data-fade]')!);
+        return scene.getBoundingClientRect().top > 0 && o > 0.15 && o < 0.6;
+      },
+    );
+    const flowers = () =>
+      [0.75, 0.82, 0.9, 0.96].some((down) =>
+        Array.from({ length: 13 }, (_, i) => (i + 1) / 14).some((across) =>
+          document
+            .elementsFromPoint(innerWidth * across, innerHeight * down)
+            .some(
+              (el) =>
+                el.matches('[data-flowers] [data-wipe] img') &&
+                window.opacityOf(el.closest('[data-flowers]')!) > 0.3,
+            ),
+        ),
+      );
+    return words || arriving || flowers();
+  });
+}
+
+// A screen that looks finished reads as the end of the page. In parts, so they
+// can run side by side.
+const PARTS = 3;
+for (const short of [false, true])
+  for (let part = 0; part < PARTS; part++)
+    test(`something of what comes next always shows below${short ? ', with a phone browser’s bars showing' : ''} (${part + 1} of ${PARTS})`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      if (short) {
+        test.skip(page.viewportSize()!.width >= 768, 'phones only');
+        await page.setViewportSize({ width: 390, height: 664 });
+      }
+      const { height } = page.viewportSize()!;
+      await page.goto('/');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1500);
+      // Up to the closing, where the page does end.
+      const steps = await page.evaluate(
+        () =>
+          (document.documentElement.scrollHeight - innerHeight * 1.25) /
+          (innerHeight / 6),
+      );
+      const ends: number[] = [];
+      for (
+        let i = Math.floor((steps * part) / PARTS);
+        i <= (steps * (part + 1)) / PARTS;
+        i++
+      ) {
+        await page.evaluate((y) => window.scrollTo(0, y), (i * height) / 6);
+        await page.waitForTimeout(620);
+        if (await moreBelow(page)) continue;
+        // The closing's flowers take a moment to draw themselves.
+        await page.waitForTimeout(1200);
+        if (!(await moreBelow(page)))
+          ends.push(Math.round((i / 6) * 100) / 100);
+      }
+      expect(ends, 'positions, in screens, that look like the end').toEqual([]);
+    });
+
 test('full-screen photos keep their focal point in frame', async ({ page }) => {
   await page.goto('/');
   const position = await page
@@ -154,9 +236,9 @@ test('scene photos land from a zoom, then push in as they pass', async ({
 }) => {
   await page.goto('/');
   await page.waitForLoadState('load');
-  await placeTop(page, '[data-story-scene]', 0.85);
+  await placeTop(page, '[data-story-scene]', 0.95);
   const entering = (await sceneState(page)).zoom;
-  await placeTop(page, '[data-story-scene]', 0);
+  await placeTop(page, '[data-story-scene]', 0.5);
   const held = (await sceneState(page)).zoom;
   // Its bottom a fifth of the way down: leaving, as the next words arrive.
   await page
@@ -179,8 +261,8 @@ test('the photo washes into her colour as the next text arrives, then leaves', a
 }) => {
   await page.goto('/');
   await page.waitForLoadState('load');
-  // The text section after the first scene, half-way up the screen.
-  await placeTop(page, '[data-panel]', 0.5, 1);
+  // The text section after the first scene, most of the way up the screen.
+  await placeTop(page, '[data-panel]', 0.2, 1);
   const { wash } = await sceneState(page);
   expect(wash).toBeGreaterThan(0.5);
   // A veil of colour, not a slab: capped, and graded from the words' side.
@@ -267,17 +349,31 @@ test('the flowers stay clear of the words', async ({ page }) => {
   for (const o of overlaps) expect(o).toBeLessThan(0.25);
 });
 
-test('on short phones too, the flowers stay off the lines of words', async ({
+test('on short phones and upright tablets too, the flowers stay off the lines of words', async ({
   page,
 }) => {
-  test.skip(page.viewportSize()!.width >= 768, 'phones only');
-  for (const size of [
-    { width: 390, height: 664 },
-    { width: 360, height: 640 },
-  ]) {
+  const { width } = page.viewportSize()!;
+  test.skip(width >= 1280, 'phones and tablets only');
+  for (const size of width < 768
+    ? [
+        { width: 390, height: 664 },
+        { width: 360, height: 640 },
+      ]
+    : [
+        { width: 820, height: 1180 },
+        { width: 768, height: 1024 },
+      ]) {
     await page.setViewportSize(size);
     await page.goto('/');
-    const over = await page.locator('[data-panel]').evaluateAll((panels) =>
+    // Upright sprays beside centred words on tablets are left out: only the
+    // empty corners of their boxes reach the words.
+    const beside =
+      width < 768
+        ? '[data-panel]'
+        : '[data-panel]:has([data-flowers][data-turn="180"])';
+    const panels = page.locator(beside);
+    expect(await panels.count()).toBeGreaterThan(1);
+    const over = await panels.evaluateAll((panels) =>
       panels.map((panel) => {
         const f = panel
           .querySelector('[data-flowers]')!
@@ -384,12 +480,11 @@ test('the flowers grow as their section scrolls through', async ({ page }) => {
         }
       return hits / 36;
     });
-  // Its section follows a photo: nothing grows until that has gone.
-  await placeTop(page, '[data-panel]', 0.3, 1);
+  await placeTop(page, '[data-panel]', 0.5, 1);
   const early = await uncovered();
   await placeTop(page, '[data-panel]', -0.45, 1);
   const late = await uncovered();
-  expect(early).toBe(0);
+  expect(late - early).toBeGreaterThan(0.2);
   expect(late).toBeGreaterThan(0.8);
 });
 
@@ -977,9 +1072,13 @@ test('on phones full-screen photos end in the page colour', async ({
   test.skip(page.viewportSize()!.width >= 768, 'phones only');
   await page.goto('/');
   await page.waitForLoadState('load');
+  // The photo itself, without the section that rises over it.
+  await page.addStyleTag({
+    content: '[data-panel], [data-pair] { visibility: hidden !important; }',
+  });
   for (let i = 0; i < 2; i++) {
-    // Held in full, and again as the next words rise over its wash.
-    for (const at of [0.1, -0.25]) {
+    // Held in full, and again under its wash.
+    for (const at of [0.35, 0.1]) {
       await placeTop(page, '[data-story-scene]', at, i);
       const { height } = page.viewportSize()!;
       const shot = (

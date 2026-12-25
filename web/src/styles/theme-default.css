@@ -38,8 +38,8 @@
      like the overlap below: the frozen contract still names both. */
   --role-scene-track: 200svh;
   --role-scene-overlap: 75svh;
-  /* Scroll length of a full-screen photo scene: fade in, hold, wash out.
-     Short: a photo that holds the screen alone for long reads as the end of
-     the page. */
-  --role-scene-hold: 50svh;
+  /* Scroll length of a full-screen photo scene. Short on purpose: the section
+     after it is already in view at the bottom while the photo shows, so the
+     photo never reads as the end of the page. */
+  --role-scene-hold: 12svh;
 }

@@ -30,9 +30,12 @@ export interface Review {
   sample?: boolean;
 }
 
-/** A photo in the opening. With a review it is a card that turns over to it. */
+/** A photo in the opening: a card that turns over to a few words. */
 export interface MontagePhoto {
   media: MediaImage;
+  /** What is in the photo, and the gallery style it belongs to; up to 60
+   *  characters. On the back until there is a review. */
+  look: { text: string; style: string };
   /** By the bride in this very photo; up to 60 characters. */
   review?: Omit<Review, '_key'>;
 }
