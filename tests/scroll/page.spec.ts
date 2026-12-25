@@ -23,6 +23,25 @@ test('the page title carries her name', async ({ page }) => {
   expect(await page.title()).toMatch(/^שירי מועלם · /);
 });
 
+test('the browser tab carries her blossom at every size', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  const icon = await page.locator('link[rel="icon"]').getAttribute('href');
+  const file = await (await request.get(icon!)).body();
+  // An icon file, and how many pictures it holds.
+  expect([file.readUInt16LE(2), file.readUInt16LE(4)]).toEqual([1, 3]);
+  // The browser can draw it.
+  const width = await page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return image.naturalWidth;
+  }, icon!);
+  expect(width).toBeGreaterThan(0);
+});
+
 test('no call to action in the opening', async ({ page }) => {
   await page.goto('/');
   await expect(

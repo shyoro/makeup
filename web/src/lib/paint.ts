@@ -13,7 +13,7 @@ export const flowersSrc = (n: number) =>
 
 // An SVG on its own cannot see the page's tokens: their values are read from
 // the theme, where they are defined.
-const token = (role: string) => {
+export const token = (role: string) => {
   const value = new RegExp(`--role-${role}:\\s*(#[0-9a-f]{6});`).exec(theme);
   if (!value?.[1]) throw new Error(`No plain colour --role-${role} in theme`);
   return value[1];
