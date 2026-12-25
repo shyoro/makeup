@@ -1,0 +1,13 @@
+# Static assets only for now: no `main`, so Cloudflare serves web/dist
+# directly. The Worker script for /api/chat and /api/contact joins later.
+# See docs/superpowers/specs/2026-09-13-makeup-site-design.md §14.
+name = "makeup"
+compatibility_date = "2026-10-31"
+
+# The temporary origin. NOINDEX in web/src/config.ts stays true while this
+# is the only address the site has.
+workers_dev = true
+
+[assets]
+directory = "./web/dist"
+not_found_handling = "404-page"
