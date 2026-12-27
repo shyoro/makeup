@@ -1,0 +1,23 @@
+---
+// A pair of quotation marks, drawn like two brush drops: round and
+// heavy at the head, drawn out to a fine tail. Opens a quote at the start, in
+// Hebrew the right; `closing` is the same pair turned half way round.
+interface Props {
+  closing?: boolean;
+  class?: string;
+}
+
+const { closing = false, class: className } = Astro.props;
+const drop =
+  'M4 27c0 9 7 16 16 16s15-6.500 15-15-6-14-14-14c-1.500 0-3 .2-4 .6C19 9 24 4.500 32 1.500 16 1.500 4 11 4 27Z';
+---
+
+<svg
+  data-quote-mark={closing ? 'close' : 'open'}
+  viewBox="4 1 73 42"
+  aria-hidden="true"
+  class:list={['block fill-current', closing && 'rotate-180', className]}
+>
+  <path d={drop}></path>
+  <path d={drop} transform="translate(42 0)"></path>
+</svg>

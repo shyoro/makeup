@@ -125,7 +125,11 @@ const { media, tone } = Astro.props;
     gsap.fromTo(
       layer,
       { autoAlpha: 0 },
-      { autoAlpha: 1, ease: 'none', scrollTrigger: at('top 85%', 'top 50%') },
+      {
+        autoAlpha: 1,
+        ease: 'power1.out',
+        scrollTrigger: at('top 92%', 'top 48%'),
+      },
     );
     // A veil, not a slab: capped, so the photo still shows through.
     gsap.fromTo(
@@ -144,7 +148,7 @@ const { media, tone } = Astro.props;
         autoAlpha: 0,
         ease: 'none',
         immediateRender: false,
-        scrollTrigger: at('bottom 35%', 'bottom top'),
+        scrollTrigger: at('bottom 30%', 'bottom top'),
         onUpdate: present,
       },
     );

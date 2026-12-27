@@ -20,6 +20,15 @@ export interface MediaImage {
 }
 
 /** What a bride wrote, in her words. */
+/** A picture of the site's own, not from Sanity: a watercolour painted by the
+ *  build (lib/paint.ts). */
+export interface LocalImage {
+  kind: 'local';
+  src: string;
+  alt: string;
+  aspectRatio: AspectName;
+}
+
 export interface Review {
   _key: string;
   /** One paragraph. */

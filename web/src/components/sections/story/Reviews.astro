@@ -1,9 +1,11 @@
 ---
-// What brides say. The first is set large across the page; the rest run in
-// two columns from tablets, the second starting lower, so they read as a
-// page of letters rather than a grid of cards.
+// What brides say: each on a plain card with soft corners, between a quiet pair
+// of quotation marks. One under the other on phones; in two or three columns
+// from tablets, each column starting lower than the one before. Those in a row
+// are as tall as the longest, which keeps the gaps even.
 import { keepShortWords } from '../../../lib/text';
 import type { Review } from '../../../lib/sanity/types';
+import QuoteMark from './QuoteMark.astro';
 
 interface Props {
   title: string;
@@ -11,15 +13,12 @@ interface Props {
 }
 
 const { title, items } = Astro.props;
-const [first, ...rest] = items;
-// Taken in turn, so each column keeps even gaps whatever the quotes' lengths.
-const columns = [0, 1].map((c) => rest.filter((_, i) => i % 2 === c));
 ---
 
 <section
   data-reviews
   aria-labelledby="reviews-title"
-  class="relative z-10 bg-surface px-6 py-section md:px-16 md:py-24"
+  class="relative z-10 bg-surface px-6 pt-section pb-8 md:px-16 md:pt-24"
 >
   <h2
     id="reviews-title"
@@ -32,37 +31,43 @@ const columns = [0, 1].map((c) => rest.filter((_, i) => i % 2 === c));
       המלצות לדוגמה, עד שיגיעו לכאן המילים של הכלות עצמן.
     </p>
   )}
-  {first && (
-    <figure data-review class="mt-10 md:mt-16 lg:w-3/4">
-      <blockquote class="font-display text-3xl leading-snug text-balance md:text-5xl md:leading-tight">
-        {first.quote}
-      </blockquote>
-      <figcaption class="mt-4 text-lg text-ink-muted md:mt-6 md:text-xl">
-        {first.author}
-      </figcaption>
-    </figure>
-  )}
-  {rest.length > 0 && (
-    <div class="mt-12 flex flex-col gap-10 md:mt-20 md:flex-row md:gap-16 lg:gap-24">
-      {columns.map((column, c) => (
-        <div
-          class:list={[
-            'flex flex-col gap-10 md:flex-1 md:gap-16',
-            c === 1 && 'md:pt-16',
-          ]}
-        >
-          {column.map((review) => (
-            <figure data-review>
-              <blockquote class="font-display text-2xl leading-snug text-balance md:text-3xl md:leading-snug">
-                {review.quote}
-              </blockquote>
-              <figcaption class="mt-3 text-ink-muted md:text-lg">
-                {review.author}
-              </figcaption>
-            </figure>
-          ))}
+  <div
+    data-cards
+    class="mt-10 grid gap-5 md:mt-16 md:grid-cols-2 md:gap-8 lg:grid-cols-3"
+  >
+    {items.map(({ quote, author }) => (
+      <figure data-review class="flex flex-col rounded-note bg-note p-6 md:p-8">
+        <QuoteMark class="w-14 text-note-mark md:w-16" />
+        <blockquote class="mt-4 mb-6 text-xl leading-relaxed text-pretty">
+          {quote}
+        </blockquote>
+        <div class="mt-auto flex items-end justify-between gap-4">
+          <figcaption class="font-display text-2xl">{author}</figcaption>
+          <QuoteMark closing class="w-14 text-note-mark md:w-16" />
         </div>
-      ))}
-    </div>
-  )}
+      </figure>
+    ))}
+  </div>
 </section>
+
+<style>
+  @media (min-width: 48rem) and (max-width: 79.99rem) {
+    [data-review]:nth-child(even) {
+      translate: 0 calc(var(--spacing) * 12);
+    }
+    [data-cards] {
+      padding-bottom: calc(var(--spacing) * 12);
+    }
+  }
+  @media (min-width: 80rem) {
+    [data-review]:nth-child(3n + 2) {
+      translate: 0 calc(var(--spacing) * 16);
+    }
+    [data-review]:nth-child(3n) {
+      translate: 0 calc(var(--spacing) * 6);
+    }
+    [data-cards] {
+      padding-bottom: calc(var(--spacing) * 16);
+    }
+  }
+</style>

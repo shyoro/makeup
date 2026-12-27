@@ -8,7 +8,6 @@ import { keepShortWords } from '../../lib/text';
 import type { PortfolioSection, StoryBlock } from '../../lib/sanity/types';
 import ChatTile from './story/ChatTile.astro';
 import Gallery from './story/Gallery.astro';
-import InkFilter from './story/InkFilter.astro';
 import Pair from './story/Pair.astro';
 import Reviews from './story/Reviews.astro';
 import Scene from './story/Scene.astro';
@@ -22,37 +21,26 @@ interface Props {
 
 const { section } = Astro.props;
 
-type Align = 'start' | 'end' | 'center';
-type Place = `${'top' | 'bottom'}-${'start' | 'end'}`;
-
 const alternate = <T,>(pair: readonly [T, T], i: number): T =>
   i % 2 === 0 ? pair[0] : pair[1];
 
-// Text sections, the heading first, take turns: words to one side and then
-// the other (statement lines and the closing are centred), flowers in the
-// opposite corner, turned 90° then 180°. The flowers grow from the bottom, so
-// the words follow the section above closely; the closing's draw themselves
-// from the top, clear of its actions.
+// Text sections, the heading first, take turns: words to one side and then the
+// other (statement lines and the closing are centred), her flowers centred in
+// the space beside them, turned 90° then 180°. With centred words, and on
+// phones, the painting goes below, or above the closing's.
 let texts = 0;
 let sides = 0;
-function textLayout(centred: boolean, afterPicture: boolean, drawsIn = false) {
-  const t = texts++;
-  const align: Align = centred
-    ? 'center'
-    : alternate(['start', 'end'] as const, sides++);
-  const block = drawsIn ? 'top' : 'bottom';
-  const inline =
-    align === 'center'
-      ? alternate(['start', 'end'] as const, t)
-      : align === 'start'
-        ? 'end'
-        : 'start';
+function textLayout(centred: boolean, afterPicture: boolean, last = false) {
+  const side = centred ? 0 : sides++;
   return {
+    painting: texts++,
     overPhoto: afterPicture,
-    align,
-    place: `${block}-${inline}` satisfies Place,
-    // Centred words leave room only at the sides: the upright quarter turn.
-    turn: align === 'center' ? 90 : alternate([90, 180] as const, t),
+    last,
+    align: centred
+      ? ('center' as const)
+      : alternate(['start', 'end'] as const, side),
+    // Lying, it takes less height above or below centred words.
+    turn: centred ? (180 as const) : alternate([90, 180] as const, side),
   };
 }
 
@@ -89,15 +77,13 @@ const closing = section.blocks.find(
 );
 
 const body = 'mt-4 text-lg leading-relaxed text-ink md:text-xl';
-// Centred words read best in even lines, which also keeps them clear of the
-// flowers at either side.
+// Centred words read best in even lines.
 const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
 ---
 
 <section data-scene="portfolio" class="relative">
-  <InkFilter />
   <TextPanel flowers={section.flowers} {...heading}>
-    <h2 class="font-display text-5xl leading-none text-balance md:text-7xl">
+    <h2 class="font-display text-5xl leading-none text-balance md:text-6xl lg:text-7xl">
       {keepShortWords(section.title)}
     </h2>
     {section.intro?.map((text) => (
@@ -113,7 +99,7 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
       return (
         <>
           <TextPanel flowers={section.flowers} {...block.layout}>
-            <h2 class="font-display text-5xl leading-tight text-balance md:text-7xl">
+            <h2 class="font-display text-5xl leading-tight text-balance md:text-6xl lg:text-7xl">
               {keepShortWords(block.title)}
             </h2>
             {block.body.map((text) => (
@@ -131,9 +117,8 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
       ) : null;
     if (block._type === 'closing')
       return (
-        <TextPanel flowers={section.flowers} {...block.layout} drawIn>
-          {/* On tablets the spray hangs over the words: they sit lower. */}
-          <div data-closing class="md:pt-32 lg:pt-0">
+        <TextPanel flowers={section.flowers} {...block.layout}>
+          <div data-closing>
             <h2 class="font-display text-5xl leading-tight text-balance md:text-7xl">
               {keepShortWords(block.title)}
             </h2>
@@ -178,7 +163,7 @@ const wrap = (centred: boolean) => (centred ? 'text-balance' : 'text-pretty');
             'font-display text-balance',
             block.statement
               ? 'text-6xl leading-none md:text-8xl'
-              : 'text-5xl leading-tight md:text-7xl',
+              : 'text-5xl leading-tight md:text-6xl lg:text-7xl',
           ]}
         >
           {keepShortWords(block.title)}

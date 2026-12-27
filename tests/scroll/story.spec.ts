@@ -24,8 +24,8 @@ test.beforeEach(async ({ page }) => {
 // The portfolio is a scroll story: full-screen photo scenes that fade in as
 // the words before them dissolve, settle from a subtle zoom and wash out into
 // her colours as the next text section scrolls over them; text sections carry
-// her flowers in ink, turned 90° and 180°, growing beside the words; photo
-// pairs sit between, and the story ends on a way to book.
+// her flowers as watercolours, turned 90° and 180°, centred in their place;
+// photo pairs sit between, and the story ends on a way to book.
 
 /** Scroll so the element's top sits at `at` (0 = viewport top, 1 = bottom). */
 async function placeTop(page: Page, selector: string, at: number, nth = 0) {
@@ -81,7 +81,7 @@ test('a photo fades in as the words before it dissolve', async ({ page }) => {
   await page.waitForLoadState('load');
   // The first scene follows the portfolio's heading section: midway
   // through the words' hand-over to it.
-  await placeTop(page, '[data-story-scene]', 0.76);
+  await placeTop(page, '[data-story-scene]', 0.84);
   const photo = (await sceneState(page)).shown;
   const words = await page
     .locator('[data-panel-text]')
@@ -130,8 +130,9 @@ test('every screen of the story shows a photo or words', async ({ page }) => {
           ),
         ].filter(inView),
       );
-      // Half in, a photo that fills the screen is already something to see.
-      return photo + content >= 0.6 || photo >= 0.45;
+      // A quarter in, a photo that fills the screen is already something to
+      // see: the words before it leave quickly, to keep off the face.
+      return photo + content >= 0.6 || photo >= 0.25;
     });
     if (!seen) empty.push(Math.round((y / vh) * 100) / 100);
   }
@@ -145,7 +146,7 @@ function moreBelow(page: Page) {
   return page.evaluate(() => {
     const words = [
       ...document.querySelectorAll(
-        'h1, h2, h3, main p, li, blockquote, [data-photo], [data-slide] [data-media], [data-gallery-item], [data-steps] [data-media], [data-closing] a',
+        'h1, h2, h3, main p, li, blockquote, [data-photo], [data-slide] [data-media], [data-gallery-item], [data-steps] [data-media], [data-review], [data-closing] a',
       ),
     ].some((el) => {
       if (el.closest('[data-back], [data-gallery-nav], dialog')) return false;
@@ -163,7 +164,7 @@ function moreBelow(page: Page) {
     const arriving = [...document.querySelectorAll('[data-story-scene]')].some(
       (scene) => {
         const o = window.opacityOf(scene.querySelector('[data-fade]')!);
-        return scene.getBoundingClientRect().top > 0 && o > 0.15 && o < 0.6;
+        return scene.getBoundingClientRect().top > 0 && o > 0.08 && o < 0.6;
       },
     );
     const flowers = () =>
@@ -173,8 +174,8 @@ function moreBelow(page: Page) {
             .elementsFromPoint(innerWidth * across, innerHeight * down)
             .some(
               (el) =>
-                el.matches('[data-flowers] [data-wipe] img') &&
-                window.opacityOf(el.closest('[data-flowers]')!) > 0.3,
+                el.matches('[data-flowers] [data-paint]') &&
+                window.opacityOf(el) > 0.5,
             ),
         ),
       );
@@ -214,7 +215,7 @@ for (const short of [false, true])
         await page.evaluate((y) => window.scrollTo(0, y), (i * height) / 6);
         await page.waitForTimeout(620);
         if (await moreBelow(page)) continue;
-        // The closing's flowers take a moment to draw themselves.
+        // Words and flowers take a moment to come in.
         await page.waitForTimeout(1200);
         if (!(await moreBelow(page)))
           ends.push(Math.round((i / 6) * 100) / 100);
@@ -297,111 +298,95 @@ test('text sections sit above the photos', async ({ page }) => {
   expect(onTop).toBe(true);
 });
 
-test('text sections carry her flowers in ink, turned 90° and 180°', async ({
+test('text sections carry her flowers as watercolours, turned 90° and 180°', async ({
   page,
 }) => {
   await page.goto('/');
   const flowers = await page
     .locator('[data-panel] [data-flowers]')
     .evaluateAll((els) =>
-      els.map((el) => {
-        const img = el.querySelector('img')!;
-        return {
-          rotate: getComputedStyle(el).rotate,
-          opacity: Number(getComputedStyle(el).opacity),
-          mono: img.getAttribute('srcset')!.includes('sat=-100'),
-          ink: getComputedStyle(el.querySelector('[data-media]')!).filter,
-        };
-      }),
+      Promise.all(
+        els.map(async (el) => {
+          const paint = el.querySelector<HTMLImageElement>('[data-paint] img')!;
+          paint.loading = 'eager';
+          await paint.decode();
+          return {
+            rotate: getComputedStyle(el.querySelector('[data-spray]')!).rotate,
+            src: paint.currentSrc,
+            drawing: el.querySelectorAll('[data-line] img').length,
+          };
+        }),
+      ),
     );
   expect(flowers.length).toBeGreaterThanOrEqual(2);
   expect(flowers.map((f) => f.rotate)).toEqual(
     expect.arrayContaining(['90deg', '180deg']),
   );
-  for (const f of flowers) {
-    expect(f.mono).toBe(true);
-    expect(f.ink).toContain('url(');
-    expect(f.opacity).toBeGreaterThanOrEqual(0.55);
-    expect(f.opacity).toBeLessThanOrEqual(0.65);
-  }
+  for (const f of flowers) expect(f.drawing).toBe(1);
+  // No two paintings alike.
+  expect(new Set(flowers.map((f) => f.src)).size).toBe(flowers.length);
 });
 
-test('the flowers stay clear of the words', async ({ page }) => {
+// Painting them on the phone made iPhone Safari stutter; the build does it.
+test('nothing on the page is drawn through a filter', async ({ page }) => {
   await page.goto('/');
-  const overlaps = await page.locator('[data-panel]').evaluateAll((panels) =>
-    panels.map((panel) => {
-      const t = panel
-        .querySelector('[data-panel-text]')!
-        .getBoundingClientRect();
-      const f = panel.querySelector('[data-flowers]')!.getBoundingClientRect();
-      const w = Math.max(
-        0,
-        Math.min(t.right, f.right) - Math.max(t.left, f.left),
-      );
-      const h = Math.max(
-        0,
-        Math.min(t.bottom, f.bottom) - Math.max(t.top, f.top),
-      );
-      return Math.round(((w * h) / (t.width * t.height)) * 100) / 100;
-    }),
+  const filtered = await page.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter((el) => {
+        const s = getComputedStyle(el);
+        return s.filter !== 'none' || s.backdropFilter !== 'none';
+      })
+      .map((el) => el.outerHTML.slice(0, 80)),
   );
-  expect(overlaps.length).toBeGreaterThan(0);
-  for (const o of overlaps) expect(o).toBeLessThan(0.25);
+  expect(filtered).toEqual([]);
 });
 
-test('on short phones and upright tablets too, the flowers stay off the lines of words', async ({
+test('the paintings are whole, centred in their place and clear of the words', async ({
   page,
 }) => {
   const { width } = page.viewportSize()!;
-  test.skip(width >= 1280, 'phones and tablets only');
-  for (const size of width < 768
-    ? [
-        { width: 390, height: 664 },
-        { width: 360, height: 640 },
-      ]
-    : [
-        { width: 820, height: 1180 },
-        { width: 768, height: 1024 },
-      ]) {
+  const sizes = [page.viewportSize()!];
+  if (width < 768)
+    sizes.push({ width: 390, height: 664 }, { width: 360, height: 640 });
+  else if (width < 1280) sizes.push({ width: 768, height: 1024 });
+  else sizes.push({ width: 1280, height: 720 });
+  for (const size of sizes) {
     await page.setViewportSize(size);
     await page.goto('/');
-    // Upright sprays beside centred words on tablets are left out: only the
-    // empty corners of their boxes reach the words.
-    const beside =
-      width < 768
-        ? '[data-panel]'
-        : '[data-panel]:has([data-flowers][data-turn="180"])';
-    const panels = page.locator(beside);
-    expect(await panels.count()).toBeGreaterThan(1);
-    const over = await panels.evaluateAll((panels) =>
+    const paintings = await page.locator('[data-panel]').evaluateAll((panels) =>
       panels.map((panel) => {
         const f = panel
           .querySelector('[data-flowers]')!
           .getBoundingClientRect();
-        // Where the words end up, not where they start rising from.
-        panel.querySelector<HTMLElement>('[data-panel-text]')!.style.transform =
-          'none';
-        const lines = [...panel.querySelectorAll('h2, h3, p')].flatMap((el) => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          return [...range.getClientRects()];
-        });
-        return Math.round(
-          Math.max(
-            0,
-            ...lines.map((l) =>
-              Math.min(
-                Math.min(l.right, f.right) - Math.max(l.left, f.left),
-                Math.min(l.bottom, f.bottom) - Math.max(l.top, f.top),
-              ),
-            ),
-          ),
-        );
+        const w = panel.querySelector('[data-words]')!.getBoundingClientRect();
+        const beside = f.left >= w.right || f.right <= w.left;
+        // What is left of the page beside the words, or all of it.
+        const s = getComputedStyle(panel);
+        const edges = [
+          parseFloat(s.paddingLeft),
+          innerWidth - parseFloat(s.paddingRight),
+        ] as const;
+        const [from, to] = !beside
+          ? edges
+          : f.left >= w.right
+            ? [w.right + parseFloat(s.columnGap), edges[1]]
+            : [edges[0], w.left - parseFloat(s.columnGap)];
+        return {
+          off: Math.abs((f.left + f.right) / 2 - (from + to) / 2),
+          whole: f.left >= 0 && f.right <= innerWidth,
+          tall: f.height / innerHeight,
+          clear: beside || f.top >= w.bottom || f.bottom <= w.top,
+        };
       }),
     );
-    // The spray's box has empty corners: a few pixels of it are not ink.
-    for (const o of over)
-      expect(o, `${size.width}×${size.height}`).toBeLessThanOrEqual(16);
+    expect(paintings.length).toBeGreaterThan(0);
+    for (const p of paintings) {
+      const at = `${size.width}×${size.height}`;
+      expect(p.off, at).toBeLessThanOrEqual(2);
+      expect(p.whole, at).toBe(true);
+      expect(p.clear, at).toBe(true);
+      expect(p.tall, at).toBeLessThan(0.7);
+    }
   }
 });
 
@@ -451,109 +436,58 @@ test('words are gone from a photo after jumping a screen at a time', async ({
   }
 });
 
-test('the flowers grow as their section scrolls through', async ({ page }) => {
-  await page.goto('/');
-  await page.waitForLoadState('load');
-  const flowers = page.locator('[data-panel] [data-flowers]').nth(1);
-  // Share of the box's visible part that the sweep has uncovered.
-  const uncovered = () =>
-    flowers.evaluate((box) => {
-      // Visible part: inside the screen and its section (which clips it).
-      const r = box.getBoundingClientRect();
-      const p = box.closest('[data-panel]')!.getBoundingClientRect();
-      const top = Math.max(r.top, p.top, 0);
-      const bottom = Math.min(r.bottom, p.bottom, innerHeight);
-      const left = Math.max(r.left, p.left, 0);
-      const right = Math.min(r.right, p.right, innerWidth);
-      if (bottom <= top || right <= left) return 0;
-      let hits = 0;
-      for (let i = 0.5; i < 6; i++)
-        for (let j = 0.5; j < 6; j++) {
-          const x = left + ((right - left) * i) / 6;
-          const y = top + ((bottom - top) * j) / 6;
-          if (
-            document
-              .elementsFromPoint(x, y)
-              .some((el) => el.matches('[data-flowers] [data-wipe] img'))
-          )
-            hits++;
-        }
-      return hits / 36;
-    });
-  await placeTop(page, '[data-panel]', 0.5, 1);
-  const early = await uncovered();
-  await placeTop(page, '[data-panel]', -0.45, 1);
-  const late = await uncovered();
-  expect(late - early).toBeGreaterThan(0.2);
-  expect(late).toBeGreaterThan(0.8);
-});
-
-test('the growing spray has a soft leading edge, without a moving mask', async ({
+test('a painting spreads its colour, then its drawing, as it comes into view', async ({
   page,
 }) => {
   await page.goto('/');
   await page.waitForLoadState('load');
-  const edges = await page
-    .locator('[data-flowers] [data-wipe]')
-    .evaluateAll((wins) =>
-      wins.map((win) => {
-        const feather = win.querySelector<HTMLElement>(
-          ':scope > [data-feather]',
-        );
-        const w = (win as HTMLElement).offsetWidth;
-        return {
-          // A moving mask re-rasterises every frame.
-          mask: getComputedStyle(win).maskImage,
-          fill: feather ? getComputedStyle(feather).backgroundImage : 'none',
-          // The fade sits on the window's leading (far) end.
-          end: feather
-            ? Math.abs(feather.offsetLeft + feather.offsetWidth - w)
-            : w,
-          share: feather ? feather.offsetWidth / w : 0,
-        };
-      }),
-    );
-  expect(edges.length).toBeGreaterThan(0);
-  for (const e of edges) {
-    expect(e.mask).toBe('none');
-    expect(e.fill).toContain('linear-gradient');
-    expect(e.end).toBeLessThanOrEqual(1);
-    expect(e.share).toBeGreaterThan(0.2);
-  }
+  const flowers = page.locator('[data-panel] [data-flowers]').nth(1);
+  const state = () =>
+    flowers.evaluate((el) => ({
+      wash: Number(getComputedStyle(el.querySelector('[data-paint]')!).opacity),
+      line: Number(getComputedStyle(el.querySelector('[data-line]')!).opacity),
+    }));
+  expect(await state()).toEqual({ wash: 0, line: 0 });
+  await placeTop(page, '[data-panel] [data-flowers]', 0.6, 1);
+  const spreading = await state();
+  expect(spreading.wash).toBeGreaterThan(spreading.line);
+  await page.waitForTimeout(1800);
+  expect(await state()).toEqual({ wash: 1, line: 0.4 });
 });
 
-test('the last flowers draw themselves as the story ends', async ({ page }) => {
+// Moving on every scroll event is what made iPhones stutter: Safari scrolls
+// ahead of scripts.
+test('what comes in moves by itself on the GPU, not with each scroll', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const moves = await page
+    .locator(
+      '[data-paint], [data-line], [data-panel-text], [data-gallery-item]',
+    )
+    .evaluateAll((els) =>
+      els.map((el) => {
+        el.closest('[data-wait]')?.removeAttribute('data-wait');
+        return getComputedStyle(el).transitionProperty.split(', ');
+      }),
+    );
+  expect(moves.length).toBeGreaterThan(0);
+  for (const properties of moves)
+    for (const property of properties)
+      expect(['opacity', 'translate', 'scale']).toContain(property);
+});
+
+test('the last flowers are painted as the story ends', async ({ page }) => {
   await page.goto('/');
   await page.waitForLoadState('load');
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
   await page.waitForTimeout(2800);
-  // Share of the closing spray's visible part that is uncovered.
-  const uncovered = await page.locator('[data-closing]').evaluate((closing) => {
-    const panel = closing.closest('[data-panel]')!;
-    const box = panel.querySelector('[data-flowers]')!;
-    const r = box.getBoundingClientRect();
-    const p = panel.getBoundingClientRect();
-    const top = Math.max(r.top, p.top, 0);
-    const bottom = Math.min(r.bottom, p.bottom, innerHeight);
-    const left = Math.max(r.left, p.left, 0);
-    const right = Math.min(r.right, p.right, innerWidth);
-    let hits = 0;
-    for (let i = 0.5; i < 6; i++)
-      for (let j = 0.5; j < 6; j++) {
-        const x = left + ((right - left) * i) / 6;
-        const y = top + ((bottom - top) * j) / 6;
-        if (
-          document
-            .elementsFromPoint(x, y)
-            .some((el) => el.matches('[data-flowers] [data-wipe] img'))
-        )
-          hits++;
-      }
-    return hits / 36;
-  });
-  expect(uncovered).toBeGreaterThan(0.8);
+  const wash = await page
+    .locator('[data-panel][data-last] [data-paint]')
+    .evaluate((el) => window.opacityOf(el));
+  expect(wash).toBe(1);
 });
 
 /** How far each pair photo sits from its place, in widths; + is right. */
@@ -567,44 +501,51 @@ function pairOffsets(page: Page) {
   );
 }
 
-test('pair photos slide in with scroll, the first from the right and the second from the left', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await page.waitForLoadState('load');
-  const slots = '[data-pair] [data-slide]';
-  for (const [i, side] of [
-    [0, 1],
-    [1, -1],
-  ] as const) {
-    await placeTop(page, slots, 0.95, i);
-    const entering = (await pairOffsets(page))[i]! * side;
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true);
-    await placeTop(page, slots, 0.6, i);
-    const partway = (await pairOffsets(page))[i]! * side;
-    // Centred on screen.
-    await page
-      .locator(slots)
-      .nth(i)
-      .evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        window.scrollTo(
-          0,
-          r.top + window.scrollY + r.height / 2 - innerHeight / 2,
-        );
+// Both ways it can move: tied to the scroll by the browser, and by script where
+// the browser cannot (iPhones before iOS 26).
+for (const by of ['the browser', 'a script'])
+  test(`pair photos swipe in with the scroll and back out, moved by ${by}`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    if (by === 'a script')
+      await page.addInitScript(() => {
+        delete (window as { ViewTimeline?: unknown }).ViewTimeline;
       });
-    await page.waitForTimeout(1200);
-    const centred = (await pairOffsets(page))[i]!;
-    expect(entering).toBeGreaterThan(0.5);
-    expect(partway).toBeGreaterThan(0.02);
-    expect(partway).toBeLessThan(entering);
-    expect(Math.abs(centred)).toBeLessThan(0.01);
-  }
-});
+    await page.goto('/');
+    await page.waitForLoadState('load');
+    const slots = '[data-pair] [data-slide]';
+    // The first from the right, the second from the left.
+    for (const [i, side] of [
+      [0, 1],
+      [1, -1],
+    ] as const) {
+      const offset = async (at: number) => {
+        await placeTop(page, slots, at, i);
+        return (await pairOffsets(page))[i]! * side;
+      };
+      const entering = await offset(0.95);
+      expect(entering).toBeGreaterThan(0.5);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      const partway = await offset(0.6);
+      expect(partway).toBeGreaterThan(0.02);
+      expect(partway).toBeLessThan(entering);
+      // Centred on screen, or past it: in place.
+      const centred = await page
+        .locator(slots)
+        .nth(i)
+        .evaluate((el) => (1 - el.clientHeight / innerHeight) / 2);
+      expect(Math.abs(await offset(centred))).toBeLessThan(0.01);
+      expect(Math.abs(await offset(0))).toBeLessThan(0.01);
+      // And back out the way it came, as she scrolls up.
+      expect(await offset(0.6)).toBeCloseTo(partway, 1);
+      expect(await offset(0.95)).toBeCloseTo(entering, 1);
+    }
+  });
 
 test('pair photos fill the width, stacked on phones and side by side from tablets, in 5px frames', async ({
   page,
@@ -1060,6 +1001,12 @@ test('the story reads top to bottom with JavaScript disabled', async ({
     .evaluateAll((els) => els.map((el) => getComputedStyle(el).transform));
   expect(photos.length).toBeGreaterThan(0);
   for (const t of photos) expect(t).toBe('none');
+  // The paintings, drawing and all.
+  const washes = await page
+    .locator('[data-paint]')
+    .evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
+  expect(washes.length).toBeGreaterThan(0);
+  for (const o of washes) expect(o).toBe('1');
   await context.close();
 });
 

@@ -202,3 +202,48 @@ for (const [name, options] of [
     for (const o of opacities) expect(o).toBe('1');
     await context.close();
   });
+
+test('the first photo is fetched first, and a card is only in 3D while it turns', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.waitForTimeout(1300);
+  await expect(page.locator('img[fetchpriority="high"]')).toHaveCount(1);
+  await expect(page.locator('[data-photo="1"] img')).toHaveAttribute(
+    'fetchpriority',
+    'high',
+  );
+  await expect(page.locator('[data-live]')).toHaveCount(0);
+  const button = page.locator('[data-photo="1"] [data-turn-over]');
+  await button.click();
+  await expect(page.locator('[data-live]')).toHaveCount(1);
+  await button.click();
+  await expect(page.locator('[data-live]')).toHaveCount(0);
+});
+
+test('quick taps never show the back of a card mirrored', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForTimeout(1300);
+  // Open, close, open, close: while it is still turning, it stays in 3D.
+  const flat = await page.evaluate(async () => {
+    const card = document.querySelector('[data-photo="1"]')!;
+    const button = card.querySelector<HTMLElement>('[data-turn-over]')!;
+    const turning = card.querySelector('[data-card]')!;
+    const t0 = performance.now();
+    const clicks = [0, 150, 300, 800];
+    let bad = 0;
+    while (performance.now() - t0 < 1900) {
+      if (performance.now() - t0 >= (clicks[0] ?? Infinity)) {
+        clicks.shift();
+        button.click();
+      }
+      await new Promise(requestAnimationFrame);
+      const { rotate } = getComputedStyle(turning);
+      const angle = rotate === 'none' ? 0 : parseFloat(rotate.replace('y', ''));
+      if (angle > 2 && !card.hasAttribute('data-live')) bad++;
+    }
+    return bad;
+  });
+  expect(flat).toBe(0);
+  await expect(page.locator('[data-live]')).toHaveCount(0);
+});

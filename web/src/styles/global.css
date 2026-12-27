@@ -52,12 +52,18 @@
    narrow rather than "everything under web/", not a guarantee that it can
    never happen again. When a later agent adds a role or a new breakpoint
    variant to the contract, add its class name to the inline list too.
-   `bg-linear-to-r from-transparent to-surface` are there because
-   web/src/lib/motion/sweep.ts adds them from TypeScript, which is not
-   scanned. */
+*/
 @import 'tailwindcss' source(none);
 @source "../**/*.{astro,md,mdx}";
-@source inline("bg-{surface,surface-raised,accent} text-{ink,ink-muted,on-accent} border-hairline font-{display,ui} rounded-card py-section aspect-{hero,portrait,editorial,avatar} bg-powder-{peach,lilac} bg-blush from-wash-{blush,peach} bg-linear-to-r from-transparent to-surface h-scene-hold md:hidden lg:hidden xl:hidden 2xl:hidden");
+@source inline("bg-{surface,surface-raised,accent} text-{ink,ink-muted,on-accent} border-hairline font-{display,ui} rounded-card py-section aspect-{hero,portrait,editorial,avatar} bg-powder-{peach,lilac} bg-blush from-wash-{blush,peach} h-scene-hold md:hidden lg:hidden xl:hidden 2xl:hidden");
 @import './fonts.css';
 @import './theme-default.css';
 @import './theme-contract.css';
+
+/* Browsers hold on to a piece of the page while others load around it. Here
+   every slot has its size from the start, and the pieces themselves move as they
+   come in: holding on to one made each reload settle a little further down. */
+html,
+body {
+  overflow-anchor: none;
+}
