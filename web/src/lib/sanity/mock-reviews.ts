@@ -6,7 +6,7 @@
 // photo, only by the bride in it, and up to 60 characters. Everything marked
 // `sample` is placeholder copy under an invented name: it shows while
 // developing and is left out of the live site, where a photo without a review
-// does not turn over. Delete the samples once the real ones are in. Replaced
+// turns over to a line about its look instead (mock-page.ts). Delete the samples once the real ones are in. Replaced
 // by the GROQ query along with mock-page.ts.
 import type { MontagePhoto, Review } from './types';
 

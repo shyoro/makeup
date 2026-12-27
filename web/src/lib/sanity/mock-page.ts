@@ -4,7 +4,7 @@ import { telHref } from '../phone';
 import { mockGallery } from './mock-gallery';
 import { photo } from './mock-photo';
 import { mockReviews, photoReview } from './mock-reviews';
-import type { Action, Page, SanityImageRef } from './types';
+import type { Action, MontagePhoto, Page, SanityImageRef } from './types';
 
 // Her number and WhatsApp link never enter the repo (parent spec §3.1): they
 // come from .env for now, from Sanity's siteSettings later. The closing's
@@ -34,6 +34,18 @@ const flowers: SanityImageRef = {
     _ref: 'image-db096159a2154d1d2a8560dbc42dc2d81bc31367-2000x1493-png',
   },
 };
+
+// What the opening's photos show, in their order there.
+const looks: MontagePhoto['look'][] = [
+  { text: 'גלים ארוכים, עור קורן ושפתיים בוורוד רך.', style: 'טבעי וזוהר' },
+  { text: 'צמת כתר, ועיניים שהן כל הסיפור.', style: 'עיניים מעושנות' },
+  { text: 'קאלות לבנות, בושם וטבעות.', style: 'הבוקר של החתונה' },
+  { text: 'קוקו נמוך וגלי, עם צמה וסיכת פנינים.', style: 'שיער' },
+  { text: 'קוקו גלי, עור זוהר וחיוך גדול.', style: 'טבעי וזוהר' },
+  { text: 'מצח אל מצח, עם זר ורדים בגוני אפרסק.', style: 'יחד' },
+  { text: 'אסוף נמוך ורך, עם קצוות שנופלים חופשי.', style: 'שיער' },
+  { text: 'קוקו בלונדיני גלי, עם סרט לבן.', style: 'שיער' },
+];
 
 export const mockPage: Page = {
   sections: [
@@ -88,7 +100,11 @@ export const mockPage: Page = {
           [0.4, 0.4],
           'avatar',
         ),
-      ].map((media, i) => ({ media, review: photoReview(i) })),
+      ].map((media, i) => ({
+        media,
+        look: looks[i]!,
+        review: photoReview(i),
+      })),
     },
     {
       _type: 'portfolio',
